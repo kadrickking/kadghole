@@ -259,7 +259,7 @@
         <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
           <button id="weapon-btn-bite" onclick="selectWeapon('bite')" class="p-2 rounded-lg border text-left transition">
             <div class="flex items-center justify-between">
-              <span class="text-xs font-bold text-gh-heading">Bite &amp; Breath</span>
+              <span class="text-xs font-bold text-gh-heading">Oral and Titfucking</span>
               <span id="count-bite" class="text-[10px] font-mono px-1.5 rounded bg-gh-bg">1/1</span>
             </div>
             <div id="sublabel-bite" class="text-[10px] font-mono text-gh-orange mt-1 truncate">Crushing Bite (1d10)</div>
@@ -267,7 +267,7 @@
 
           <button id="weapon-btn-claws-0" onclick="selectWeapon('claws', 0)" class="p-2 rounded-lg border text-left transition">
             <div class="flex items-center justify-between">
-              <span class="text-xs font-bold text-gh-heading">Claws I</span>
+              <span class="text-xs font-bold text-gh-heading">Handjob</span>
               <span id="count-claws-0" class="text-[10px] font-mono px-1.5 rounded bg-gh-bg">1/1</span>
             </div>
             <div id="sublabel-claws-0" class="text-[10px] font-mono text-gh-blue mt-1 truncate">Heavy Slash (1d6)</div>
@@ -275,7 +275,7 @@
 
           <button id="weapon-btn-claws-1" onclick="selectWeapon('claws', 1)" class="p-2 rounded-lg border text-left transition">
             <div class="flex items-center justify-between">
-              <span class="text-xs font-bold text-gh-heading">Claws II</span>
+              <span class="text-xs font-bold text-gh-heading">Handjob</span>
               <span id="count-claws-1" class="text-[10px] font-mono px-1.5 rounded bg-gh-bg">1/1</span>
             </div>
             <div id="sublabel-claws-1" class="text-[10px] font-mono text-gh-blue mt-1 truncate">Heavy Slash (1d6)</div>
@@ -283,7 +283,7 @@
 
           <button id="weapon-btn-tail" onclick="selectWeapon('tail')" class="p-2 rounded-lg border text-left transition">
             <div class="flex items-center justify-between">
-              <span class="text-xs font-bold text-gh-heading">Tail &amp; Body</span>
+              <span class="text-xs font-bold text-gh-heading">Anal and Vaginal</span>
               <span id="count-tail" class="text-[10px] font-mono px-1.5 rounded bg-gh-bg">1/1</span>
             </div>
             <div id="sublabel-tail" class="text-[10px] font-mono text-gh-purple mt-1 truncate">Heavy Tail (1d10)</div>
@@ -350,9 +350,9 @@
           <div class="bg-gh-bg border border-gh-border rounded-lg p-3 space-y-2">
             <div class="text-xs font-mono font-semibold text-gh-heading">Weakness (+2 DMG)</div>
             <select id="weakness-select" onchange="dispatchAction({ type: 'SET_WEAKNESS', value: this.value })" class="w-full px-2.5 py-1.5 rounded bg-gh-card border border-gh-border text-xs font-mono text-gh-heading focus:outline-none focus:border-gh-blue">
-              <option value="bite">Bite &amp; Breath</option>
-              <option value="tail">Tail</option>
-              <option value="body">Body</option>
+              <option value="bite">Oral</option>
+              <option value="tail">Anal</option>
+              <option value="body">Vaginal</option>
             </select>
             <div id="weakness-summary" class="text-[11px] text-gh-muted">Bonus damage when matching weakness</div>
           </div>
@@ -383,12 +383,12 @@
 
           <select id="palette-select" onchange="dispatchAction({ type: 'SET_PALETTE', mode: this.value })" class="px-2.5 py-2 rounded-lg bg-gh-bg border border-gh-border text-xs font-mono text-gh-heading focus:outline-none focus:border-gh-blue">
             <option value="standard">Standard ⬜🟫⬛</option>
-            <option value="prismatic">Prismatic ⬜🟫⬛🟩🟥🟪</option>
-            <option value="obsidian">Obsidian ⬛⬛⬛</option>
-            <option value="alabaster">Alabaster ⬜⬜⬜</option>
-            <option value="verdant">Verdant 🟩🟩🟩</option>
-            <option value="hounds">Hounds 🐕🐕🐕</option>
-            <option value="cavalry">Cavalry 🐎🐎🐎</option>
+            <option value="prismatic">Multiverse ⬜🟫⬛🟩🟥🟪</option>
+            <option value="obsidian">Blacked ⬛⬛⬛</option>
+            <option value="alabaster">Bleached ⬜⬜⬜</option>
+            <option value="verdant">Greened 🟩🟩🟩</option>
+            <option value="hounds">Knotted 🐕🐕🐕</option>
+            <option value="cavalry">Horsecock 🐎🐎🐎</option>
           </select>
         </div>
 
@@ -436,11 +436,11 @@
         { emoji: '🟥', label: 'Red' },
         { emoji: '🟪', label: 'Purple' }
       ],
-      obsidian: [{ emoji: '⬛', label: 'BLEACHED' }],
-      alabaster: [{ emoji: '⬜', label: 'BLACKED' }],
-      verdant: [{ emoji: '🟩', label: 'ORCED' }],
-      hounds: [{ emoji: '🐕', label: 'KNOTTED' }],
-      cavalry: [{ emoji: '🐎', label: 'HORSECOCK' }]
+      obsidian: [{ emoji: '⬛', label: 'Black' }],
+      alabaster: [{ emoji: '⬜', label: 'White' }],
+      verdant: [{ emoji: '🟩', label: 'Green' }],
+      hounds: [{ emoji: '🐕', label: 'Knot' }],
+      cavalry: [{ emoji: '🐎', label: 'Horsecock' }]
     };
 
     const CATEGORY_CONFIG = {
