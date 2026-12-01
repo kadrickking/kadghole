@@ -173,7 +173,7 @@
         </div>
       </div>
       <div class="text-gh-muted">
-        Max 15 HP per Opening · max four stimulation rolls per turn · oral sex cannot be done on the same wall as vaginal or anal 
+        Max 15 HP per Opening · max three stimulation rolls per turn · oral sex cannot be done on the same wall as vaginal or anal 
       </div>
     </div>
   </div>
@@ -865,7 +865,7 @@
         case 'ASSIGN_ATTACK': {
           if (gameState.phase !== 'PLAYER_PLAN') return;
           if (gameState.attacks.length >= 3) {
-            showToast('Maximum 3 attacks per turn reached!');
+            showToast('Maximum 3 movements per turn reached!');
             return;
           }
           const op = gameState.openings.find(o => o.id === action.openingId);
