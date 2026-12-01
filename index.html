@@ -173,7 +173,7 @@
         </div>
       </div>
       <div class="text-gh-muted">
-        Max 15 HP per Opening · max four stimulation rolls per turn · Oral sex cannot be done on the same wall as vaginal or anal 
+        Max 15 HP per Opening · max four stimulation rolls per turn · oral sex cannot be done on the same wall as vaginal or anal 
       </div>
     </div>
   </div>
@@ -187,7 +187,7 @@
         <div class="px-4 py-3 border-b border-gh-border flex items-center justify-between">
           <div class="flex items-center gap-2">
             <span class="w-2.5 h-2.5 rounded-full bg-gh-greenHover"></span>
-            <h2 class="text-sm font-semibold text-gh-heading font-mono">chamber_map.svg</h2>
+            <h2 class="text-sm font-semibold text-gh-heading font-mono">Gloryhole Room</h2>
           </div>
           <span class="text-xs font-mono text-gh-muted">Click active green holes to assign stimulation</span>
         </div>
@@ -235,7 +235,7 @@
       <!-- Event & Combat Log -->
       <div class="bg-gh-card border border-gh-border rounded-xl overflow-hidden">
         <div class="px-4 py-2.5 border-b border-gh-border flex items-center justify-between">
-          <span class="text-xs font-mono font-semibold text-gh-heading">combat_log.txt</span>
+          <span class="text-xs font-mono font-semibold text-gh-heading">Glory Hole Log</span>
           <span class="text-[11px] font-mono text-gh-muted">Live Synchronized Feed</span>
         </div>
         <div id="event-log" class="p-3 h-40 overflow-y-auto space-y-1.5 font-mono text-xs bg-gh-bg"></div>
@@ -262,7 +262,7 @@
               <span class="text-xs font-bold text-gh-heading">Oral and Titfucking</span>
               <span id="count-bite" class="text-[10px] font-mono px-1.5 rounded bg-gh-bg">1/1</span>
             </div>
-            <div id="sublabel-bite" class="text-[10px] font-mono text-gh-orange mt-1 truncate">Crushing Bite (1d10)</div>
+            <div id="sublabel-bite" class="text-[10px] font-mono text-gh-orange mt-1 truncate">Oral/Titjob</div>
           </button>
 
           <button id="weapon-btn-claws-0" onclick="selectWeapon('claws', 0)" class="p-2 rounded-lg border text-left transition">
@@ -270,7 +270,7 @@
               <span class="text-xs font-bold text-gh-heading">Handjob</span>
               <span id="count-claws-0" class="text-[10px] font-mono px-1.5 rounded bg-gh-bg">1/1</span>
             </div>
-            <div id="sublabel-claws-0" class="text-[10px] font-mono text-gh-blue mt-1 truncate">Heavy Slash (1d6)</div>
+            <div id="sublabel-claws-0" class="text-[10px] font-mono text-gh-blue mt-1 truncate">Handjob</div>
           </button>
 
           <button id="weapon-btn-claws-1" onclick="selectWeapon('claws', 1)" class="p-2 rounded-lg border text-left transition">
@@ -278,7 +278,7 @@
               <span class="text-xs font-bold text-gh-heading">Handjob</span>
               <span id="count-claws-1" class="text-[10px] font-mono px-1.5 rounded bg-gh-bg">1/1</span>
             </div>
-            <div id="sublabel-claws-1" class="text-[10px] font-mono text-gh-blue mt-1 truncate">Heavy Slash (1d6)</div>
+            <div id="sublabel-claws-1" class="text-[10px] font-mono text-gh-blue mt-1 truncate">Handjob</div>
           </button>
 
           <button id="weapon-btn-tail" onclick="selectWeapon('tail')" class="p-2 rounded-lg border text-left transition">
@@ -286,7 +286,7 @@
               <span class="text-xs font-bold text-gh-heading">Anal and Vaginal</span>
               <span id="count-tail" class="text-[10px] font-mono px-1.5 rounded bg-gh-bg">1/1</span>
             </div>
-            <div id="sublabel-tail" class="text-[10px] font-mono text-gh-purple mt-1 truncate">Heavy Tail (1d10)</div>
+            <div id="sublabel-tail" class="text-[10px] font-mono text-gh-purple mt-1 truncate">Anal/Vaginal</div>
           </button>
         </div>
 
@@ -879,15 +879,15 @@
 
           // Check slot availability
           if (weapon === 'bite' && gameState.attacks.some(a => a.type === 'bite')) {
-            showToast('Bite & Breath is already assigned this turn!');
+            showToast('Oral and Titfucking is already assigned this turn!');
             return;
           }
           if (weapon === 'tail' && gameState.attacks.some(a => a.type === 'tail')) {
-            showToast('Tail & Body is already assigned this turn!');
+            showToast('Anal and Vaginal is already assigned this turn!');
             return;
           }
           if (weapon === 'claws' && gameState.attacks.some(a => a.type === 'claws' && a.clawSlot === clawSlot)) {
-            showToast(`Claws ${clawSlot === 0 ? 'I' : 'II'} is already assigned this turn!`);
+            showToast(`Handjo ${clawSlot === 0 ? 'I' : 'II'} is already assigned this turn!`);
             return;
           }
 
@@ -900,7 +900,7 @@
               return targetOp && targetOp.side === op.side;
             });
             if (conflict) {
-              showToast('Bite & Breath and Tail & Body cannot target the same wall!');
+              showToast('Oral/Titfucking and Anal/Vaginal cannot target the same wall!');
               return;
             }
           }
@@ -1319,7 +1319,7 @@
 
       const summaryEl = document.getElementById('queued-summary-text');
       if (totalUsed === 0) {
-        summaryEl.innerHTML = 'None assigned yet. Choose a category &amp; technique, then click a green Opening (Bite &amp; Tail cannot share a wall).';
+        summaryEl.innerHTML = 'None assigned yet. Choose a category &amp; technique, then click a green Opening (Oral/titfucking &amp; Anal cannot share a wall).';
       } else {
         summaryEl.innerHTML = `<div class="mt-1.5 space-y-1.5">${gameState.attacks.map(a => {
           const modStr = a.mod > 0 ? `+${a.mod}` : '';
@@ -1371,9 +1371,9 @@
       document.getElementById('spec-points-left').textContent = statsLocked ? 'LOCKED' : `${7 - specUsed} pts left`;
 
       const specItems = [
-        { key: 'bite', label: 'Bite' },
-        { key: 'claws', label: 'Claws' },
-        { key: 'tail', label: 'Tail' }
+        { key: 'bite', label: 'Oral' },
+        { key: 'claws', label: 'Handjob' },
+        { key: 'tail', label: 'Anal/Vaginal' }
       ];
       document.getElementById('specialties-grid').innerHTML = specItems.map(item => `
         <div class="bg-gh-card border border-gh-border rounded p-2 flex flex-col items-center gap-1">
