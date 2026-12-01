@@ -1,0 +1,1502 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Chamber Breach · GitHub Dice Game Interface</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/peerjs@1.5.2/dist/peerjs.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600;700&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+          colors: {
+            gh: {
+              bg: '#0d1117',
+              card: '#161b22',
+              subtle: '#21262d',
+              border: '#30363d',
+              text: '#c9d1d9',
+              heading: '#f0f6fc',
+              muted: '#8b949e',
+              green: '#238636',
+              greenHover: '#2ea043',
+              red: '#da3633',
+              blue: '#58a6ff',
+              orange: '#d29922',
+              purple: '#a371f7',
+            }
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    body {
+      background-color: #0d1117;
+      color: #c9d1d9;
+    }
+    .hole-active {
+      filter: drop-shadow(0 0 8px rgba(46, 160, 67, 0.75));
+      cursor: pointer;
+      transition: transform 0.15s ease;
+    }
+    .hole-active:hover {
+      transform: scale(1.06);
+    }
+    .hole-closed {
+      filter: drop-shadow(0 0 5px rgba(218, 54, 51, 0.45));
+      cursor: not-allowed;
+    }
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #0d1117;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #30363d;
+      border-radius: 9999px;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col font-sans antialiased selection:bg-gh-blue/30">
+
+  <!-- Role & PeerJS Sync Modal -->
+  <div id="role-modal" class="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-gh-card border border-gh-border rounded-xl max-w-md w-full p-6 shadow-2xl space-y-5">
+      <div class="flex items-center gap-3 border-b border-gh-border pb-4">
+        <div class="w-10 h-10 rounded-lg bg-gh-subtle border border-gh-border flex items-center justify-center text-gh-greenHover">
+          <svg class="w-6 h-6" fill="currentColor" viewBox="0 0 16 16">
+            <path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/>
+          </svg>
+        </div>
+        <div>
+          <h2 class="text-lg font-bold text-gh-heading">Chamber Breach · Session Setup</h2>
+          <p class="text-xs text-gh-muted">Choose your seat or launch Solo Sandbox mode</p>
+        </div>
+      </div>
+
+      <div class="space-y-3">
+        <button onclick="startAsGM()" class="w-full text-left p-3.5 rounded-lg bg-gh-subtle hover:bg-gh-border/70 border border-gh-border transition flex items-center justify-between group">
+          <div>
+            <div class="font-semibold text-gh-heading group-hover:text-gh-greenHover transition">Host as Game Master (GM)</div>
+            <div class="text-xs text-gh-muted">Generate a 4-letter Room Code to sync live with a Player</div>
+          </div>
+          <span class="font-mono text-xs px-2 py-1 rounded bg-gh-green/20 text-gh-greenHover border border-gh-green/40">HOST</span>
+        </button>
+
+        <div class="p-3.5 rounded-lg bg-gh-bg border border-gh-border space-y-2.5">
+          <div class="font-semibold text-gh-heading text-sm">Join as Player</div>
+          <div class="flex gap-2">
+            <input id="join-code-input" type="text" maxlength="4" placeholder="CODE" class="w-28 px-3 py-2 rounded-lg bg-gh-card border border-gh-border text-gh-heading font-mono uppercase tracking-widest text-center focus:outline-none focus:border-gh-blue" />
+            <button onclick="joinAsPlayer()" class="flex-1 px-4 py-2 rounded-lg bg-gh-blue hover:bg-gh-blue/80 text-gh-bg font-semibold text-sm transition">Connect to Room</button>
+          </div>
+        </div>
+
+        <button onclick="startSoloLocal()" class="w-full text-center py-2.5 px-4 rounded-lg border border-gh-border hover:bg-gh-subtle text-xs font-mono text-gh-muted hover:text-gh-heading transition">
+          ⚡ Launch Solo / Local Test Mode (Switch GM &amp; Player Views Freely)
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Banner -->
+  <div id="toast-banner" class="fixed bottom-4 right-4 z-50 hidden max-w-sm bg-gh-card border border-gh-orange text-gh-heading px-4 py-3 rounded-lg shadow-xl text-xs font-mono flex items-center gap-2.5">
+    <span class="text-gh-orange">▲</span>
+    <span id="toast-message">Notification</span>
+  </div>
+
+  <!-- Top GitHub Repository Header -->
+  <header class="border-b border-gh-border bg-gh-card/90 backdrop-blur sticky top-0 z-30">
+    <div class="max-w-7xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-2.5">
+        <svg class="w-6 h-6 text-gh-heading" fill="currentColor" viewBox="0 0 16 16">
+          <path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/>
+        </svg>
+        <div class="flex items-center gap-1.5 text-sm sm:text-base">
+          <span class="text-gh-blue font-medium">tabletop-lab</span>
+          <span class="text-gh-muted">/</span>
+          <span class="font-bold text-gh-heading">chamber-breach</span>
+          <span class="ml-1.5 px-2 py-0.5 text-[11px] font-mono rounded-full border border-gh-border text-gh-muted">Public</span>
+        </div>
+      </div>
+
+      <!-- Sync Status & View Switcher -->
+      <div class="flex flex-wrap items-center gap-2">
+        <div id="sync-status-pill" class="px-2.5 py-1 rounded-md bg-gh-bg border border-gh-border font-mono text-xs flex items-center gap-2">
+          <span id="sync-dot" class="w-2 h-2 rounded-full bg-gh-greenHover"></span>
+          <span id="sync-label">SOLO SANDBOX</span>
+        </div>
+
+        <button id="copy-link-btn" onclick="copyInviteLink()" class="hidden px-2.5 py-1 rounded-md bg-gh-subtle hover:bg-gh-border border border-gh-border text-xs font-mono text-gh-heading transition">
+          🔗 Copy Player Link
+        </button>
+
+        <!-- Solo View Perspective Switcher -->
+        <div id="solo-switcher" class="flex rounded-lg bg-gh-bg border border-gh-border p-0.5 text-xs font-mono">
+          <button id="view-player-btn" onclick="setActiveView('PLAYER')" class="px-2.5 py-1 rounded-md bg-gh-blue text-gh-bg font-bold transition">Player View</button>
+          <button id="view-gm-btn" onclick="setActiveView('GM')" class="px-2.5 py-1 rounded-md text-gh-muted hover:text-gh-heading transition">GM View</button>
+        </div>
+
+        <button onclick="openRoleModal()" class="px-2.5 py-1 rounded-md bg-gh-subtle hover:bg-gh-border border border-gh-border text-xs font-mono text-gh-muted hover:text-gh-heading transition" title="Change network role">
+          ⚙ Sync
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Round & Phase Telemetry Bar -->
+  <div class="bg-gh-bg border-b border-gh-border">
+    <div class="max-w-7xl mx-auto px-4 py-2.5 flex flex-wrap items-center justify-between gap-3 text-xs font-mono">
+      <div class="flex items-center gap-4">
+        <div>
+          <span class="text-gh-muted">ROUND:</span>
+          <span id="round-display" class="text-gh-heading font-bold ml-1">1</span>
+        </div>
+        <div>
+          <span class="text-gh-muted">PHASE:</span>
+          <span id="phase-badge" class="ml-1 px-2 py-0.5 rounded bg-gh-green/20 text-gh-greenHover border border-gh-green/40 font-bold">PLAYER PLANNING</span>
+        </div>
+        <div>
+          <span class="text-gh-muted">ACTIVE HOLES:</span>
+          <span id="active-count-display" class="text-gh-heading font-bold ml-1">0 / 6</span>
+        </div>
+      </div>
+      <div class="text-gh-muted">
+        Max 15 HP per Opening · Max 3 Attacks/Turn · Bite &amp; Tail cannot share a wall
+      </div>
+    </div>
+  </div>
+
+  <!-- Main 12-Column Responsive Workspace -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 py-5 grid grid-cols-1 lg:grid-cols-12 gap-5">
+
+    <!-- Left 7 Columns: Chamber Tactical Map & Queued Attacks -->
+    <section class="lg:col-span-7 flex flex-col gap-4">
+      <div class="bg-gh-card border border-gh-border rounded-xl overflow-hidden shadow-lg">
+        <div class="px-4 py-3 border-b border-gh-border flex items-center justify-between">
+          <div class="flex items-center gap-2">
+            <span class="w-2.5 h-2.5 rounded-full bg-gh-greenHover"></span>
+            <h2 class="text-sm font-semibold text-gh-heading font-mono">chamber_map.svg</h2>
+          </div>
+          <span class="text-xs font-mono text-gh-muted">Click active green holes to assign attacks</span>
+        </div>
+
+        <!-- Responsive SVG Chamber Map -->
+        <div class="p-3 sm:p-5 bg-gh-bg flex items-center justify-center">
+          <svg viewBox="0 0 640 370" class="w-full h-auto max-h-[410px] select-none">
+            <defs>
+              <pattern id="grid-pattern" width="24" height="24" patternUnits="userSpaceOnUse">
+                <path d="M 24 0 L 0 0 0 24" fill="none" stroke="#161b22" stroke-width="1"/>
+              </pattern>
+            </defs>
+
+            <!-- Outer Blueprint Grid -->
+            <rect x="0" y="0" width="640" height="370" fill="url(#grid-pattern)" rx="8" />
+
+            <!-- Small Room Structure -->
+            <rect x="175" y="28" width="290" height="314" rx="14" fill="#161b22" stroke="#30363d" stroke-width="4" />
+            <rect x="187" y="40" width="266" height="290" rx="8" fill="#0d1117" stroke="#21262d" stroke-width="1.5" stroke-dasharray="4 4" />
+
+            <!-- Wall Labels -->
+            <text x="205" y="20" fill="#8b949e" font-family="JetBrains Mono, monospace" font-size="11" font-weight="600">LEFT WALL (HLE1–3)</text>
+            <text x="435" y="20" text-anchor="end" fill="#8b949e" font-family="JetBrains Mono, monospace" font-size="11" font-weight="600">RIGHT WALL (HLE4–6)</text>
+            <text x="320" y="188" text-anchor="middle" fill="#21262d" font-family="JetBrains Mono, monospace" font-size="15" font-weight="700" letter-spacing="3">CHAMBER</text>
+
+            <!-- Dynamic Openings Layer -->
+            <g id="openings-layer"></g>
+          </svg>
+        </div>
+
+        <!-- Queued Attacks & Single-Roll Lock-In Tray -->
+        <div class="p-4 border-t border-gh-border bg-gh-bg/60 space-y-2.5">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-mono font-semibold text-gh-heading uppercase tracking-wider">Assigned Turn Attacks (<span id="attack-total-count">0</span>/3)</span>
+            <button id="clear-attacks-btn" onclick="dispatchAction({ type: 'CLEAR_ATTACKS' })" class="hidden text-xs font-mono text-gh-red hover:underline">
+              Clear All
+            </button>
+          </div>
+          <div id="queued-summary-text" class="text-xs text-gh-muted">
+            None assigned yet. Choose a category &amp; technique, then click a green Opening.
+          </div>
+        </div>
+      </div>
+
+      <!-- Event & Combat Log -->
+      <div class="bg-gh-card border border-gh-border rounded-xl overflow-hidden">
+        <div class="px-4 py-2.5 border-b border-gh-border flex items-center justify-between">
+          <span class="text-xs font-mono font-semibold text-gh-heading">combat_log.txt</span>
+          <span class="text-[11px] font-mono text-gh-muted">Live Synchronized Feed</span>
+        </div>
+        <div id="event-log" class="p-3 h-40 overflow-y-auto space-y-1.5 font-mono text-xs bg-gh-bg"></div>
+      </div>
+    </section>
+
+    <!-- Right 5 Columns: Player Controls, Character Sheet & GM Panel -->
+    <section class="lg:col-span-5 flex flex-col gap-4">
+
+      <!-- PLAYER ATTACK DECK -->
+      <div id="player-control-card" class="bg-gh-card border border-gh-border rounded-xl p-4 space-y-4 shadow-lg">
+        <div class="flex items-center justify-between border-b border-gh-border pb-2.5">
+          <div>
+            <h3 class="text-sm font-bold text-gh-heading">Player Attack Loadout</h3>
+            <p class="text-[11px] text-gh-muted">Select category &amp; technique, target holes, roll once, then Lock In</p>
+          </div>
+          <span id="player-turn-indicator" class="px-2 py-0.5 rounded text-[11px] font-mono bg-gh-green/20 text-gh-greenHover border border-gh-green/40">YOUR TURN</span>
+        </div>
+
+        <!-- 4 Attack Slot Selector Cards (Bite, Claws I, Claws II, Tail & Body) -->
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+          <button id="weapon-btn-bite" onclick="selectWeapon('bite')" class="p-2 rounded-lg border text-left transition">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-bold text-gh-heading">Bite &amp; Breath</span>
+              <span id="count-bite" class="text-[10px] font-mono px-1.5 rounded bg-gh-bg">1/1</span>
+            </div>
+            <div id="sublabel-bite" class="text-[10px] font-mono text-gh-orange mt-1 truncate">Crushing Bite (1d10)</div>
+          </button>
+
+          <button id="weapon-btn-claws-0" onclick="selectWeapon('claws', 0)" class="p-2 rounded-lg border text-left transition">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-bold text-gh-heading">Claws I</span>
+              <span id="count-claws-0" class="text-[10px] font-mono px-1.5 rounded bg-gh-bg">1/1</span>
+            </div>
+            <div id="sublabel-claws-0" class="text-[10px] font-mono text-gh-blue mt-1 truncate">Heavy Slash (1d6)</div>
+          </button>
+
+          <button id="weapon-btn-claws-1" onclick="selectWeapon('claws', 1)" class="p-2 rounded-lg border text-left transition">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-bold text-gh-heading">Claws II</span>
+              <span id="count-claws-1" class="text-[10px] font-mono px-1.5 rounded bg-gh-bg">1/1</span>
+            </div>
+            <div id="sublabel-claws-1" class="text-[10px] font-mono text-gh-blue mt-1 truncate">Heavy Slash (1d6)</div>
+          </button>
+
+          <button id="weapon-btn-tail" onclick="selectWeapon('tail')" class="p-2 rounded-lg border text-left transition">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-bold text-gh-heading">Tail &amp; Body</span>
+              <span id="count-tail" class="text-[10px] font-mono px-1.5 rounded bg-gh-bg">1/1</span>
+            </div>
+            <div id="sublabel-tail" class="text-[10px] font-mono text-gh-purple mt-1 truncate">Heavy Tail (1d10)</div>
+          </button>
+        </div>
+
+        <!-- Sub-Technique Radio Selector -->
+        <div class="bg-gh-bg border border-gh-border rounded-lg p-3 space-y-2">
+          <div class="text-[11px] font-mono text-gh-muted uppercase tracking-wider">Select Technique</div>
+          <div id="sub-options-container" class="grid grid-cols-1 sm:grid-cols-2 gap-1.5"></div>
+        </div>
+
+        <!-- Lock In Button -->
+        <button id="lock-in-btn" onclick="dispatchAction({ type: 'LOCK_IN' })" disabled class="w-full py-2.5 px-4 rounded-lg bg-gh-green hover:bg-gh-greenHover disabled:opacity-40 disabled:cursor-not-allowed text-white font-semibold text-sm transition shadow">
+          🔒 Lock In Attacks → End Player Turn
+        </button>
+      </div>
+
+      <!-- PLAYER CHARACTER SHEET -->
+      <div class="bg-gh-card border border-gh-border rounded-xl p-4 space-y-3.5 shadow-lg">
+        <div class="flex items-center justify-between border-b border-gh-border pb-2.5">
+          <div>
+            <h3 class="text-sm font-bold text-gh-heading">Character Sheet</h3>
+            <p class="text-[11px] text-gh-muted">Allocate Specialties (7) &amp; Core Stats (3)</p>
+          </div>
+          <button id="lock-stats-btn" onclick="dispatchAction({ type: 'TOGGLE_LOCK_STATS' })" class="px-2.5 py-1 rounded-md bg-gh-subtle hover:bg-gh-border border border-gh-border text-xs font-mono text-gh-heading transition">
+            🔓 Lock In Stats
+          </button>
+        </div>
+
+        <!-- STAMINA & FATIGUE Bar -->
+        <div class="bg-gh-bg border border-gh-border rounded-lg p-3 space-y-2">
+          <div class="flex items-center justify-between text-xs font-mono">
+            <span class="font-bold text-gh-heading">STAMINA</span>
+            <div class="flex items-center gap-2">
+              <span id="fatigue-badge" class="px-1.5 py-0.5 rounded bg-gh-subtle border border-gh-border text-[11px] text-gh-muted">FATIGUE: 0</span>
+              <span id="stamina-readout" class="font-bold text-gh-greenHover">50 / 50</span>
+            </div>
+          </div>
+          <div class="w-full h-2.5 bg-gh-subtle rounded-full overflow-hidden">
+            <div id="stamina-bar-fill" class="h-full bg-gh-greenHover transition-all duration-300" style="width: 100%"></div>
+          </div>
+        </div>
+
+        <!-- Specialties (7 Points) -->
+        <div class="bg-gh-bg border border-gh-border rounded-lg p-3 space-y-2">
+          <div class="flex items-center justify-between text-xs font-mono">
+            <span class="font-semibold text-gh-heading">Specialties (+1 DMG/pt)</span>
+            <span id="spec-points-left" class="text-gh-blue font-bold">7 pts left</span>
+          </div>
+          <div id="specialties-grid" class="grid grid-cols-3 gap-2 text-xs font-mono"></div>
+        </div>
+
+        <!-- Core Stats (3 Points) & Weakness -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+          <div class="bg-gh-bg border border-gh-border rounded-lg p-3 space-y-2">
+            <div class="flex items-center justify-between text-xs font-mono">
+              <span class="font-semibold text-gh-heading">Core Stats</span>
+              <span id="core-points-left" class="text-gh-blue font-bold">3 pts left</span>
+            </div>
+            <div id="core-stats-list" class="space-y-1.5 text-xs font-mono"></div>
+          </div>
+
+          <div class="bg-gh-bg border border-gh-border rounded-lg p-3 space-y-2">
+            <div class="text-xs font-mono font-semibold text-gh-heading">Weakness (+2 DMG)</div>
+            <select id="weakness-select" onchange="dispatchAction({ type: 'SET_WEAKNESS', value: this.value })" class="w-full px-2.5 py-1.5 rounded bg-gh-card border border-gh-border text-xs font-mono text-gh-heading focus:outline-none focus:border-gh-blue">
+              <option value="bite">Bite &amp; Breath</option>
+              <option value="tail">Tail</option>
+              <option value="body">Body</option>
+            </select>
+            <div id="weakness-summary" class="text-[11px] text-gh-muted">Bonus damage when matching weakness</div>
+          </div>
+        </div>
+
+        <!-- Dedicated HOLES DEFEATED Row -->
+        <div class="bg-gh-bg border border-gh-border rounded-lg px-3 py-2 flex items-center justify-between text-xs font-mono">
+          <span class="font-bold text-gh-heading tracking-wide">HOLES DEFEATED</span>
+          <span id="holes-defeated-value" class="px-2.5 py-0.5 rounded bg-gh-purple/20 border border-gh-purple/40 text-gh-purple font-bold">0</span>
+        </div>
+      </div>
+
+      <!-- GM CONTROL PANEL -->
+      <div id="gm-control-card" class="bg-gh-card border border-gh-border rounded-xl p-4 space-y-4 shadow-lg">
+        <div class="flex items-center justify-between border-b border-gh-border pb-2.5">
+          <div>
+            <h3 class="text-sm font-bold text-gh-heading">GM Chamber &amp; Damage Controls</h3>
+            <p class="text-[11px] text-gh-muted">Populate openings, inspect locked rolls &amp; apply HP damage</p>
+          </div>
+          <span class="px-2 py-0.5 rounded text-[11px] font-mono bg-gh-purple/20 text-gh-purple border border-gh-purple/40">GM ONLY</span>
+        </div>
+
+        <!-- 1d6 Populate & Palette Selector -->
+        <div class="flex flex-wrap items-center gap-2">
+          <button onclick="dispatchAction({ type: 'ROLL_1D6_OPENINGS' })" class="flex-1 py-2 px-3 rounded-lg bg-gh-blue hover:bg-gh-blue/80 text-gh-bg font-bold text-xs font-mono transition">
+            🎲 Roll 1d6 Populate Openings
+          </button>
+
+          <select id="palette-select" onchange="dispatchAction({ type: 'SET_PALETTE', mode: this.value })" class="px-2.5 py-2 rounded-lg bg-gh-bg border border-gh-border text-xs font-mono text-gh-heading focus:outline-none focus:border-gh-blue">
+            <option value="standard">Standard ⬜🟫⬛</option>
+            <option value="prismatic">Prismatic ⬜🟫⬛🟩🟥🟪</option>
+            <option value="obsidian">Obsidian ⬛⬛⬛</option>
+            <option value="alabaster">Alabaster ⬜⬜⬜</option>
+            <option value="verdant">Verdant 🟩🟩🟩</option>
+            <option value="hounds">Hounds 🐕🐕🐕</option>
+            <option value="cavalry">Cavalry 🐎🐎🐎</option>
+          </select>
+        </div>
+
+        <!-- GM-Only Locked Roll Reveal & Apply List -->
+        <div class="space-y-2">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-mono font-semibold text-gh-heading">Locked Player Rolls (GM Visible)</span>
+            <button id="resolve-all-btn" onclick="dispatchAction({ type: 'RESOLVE_ALL_ATTACKS' })" class="hidden px-2.5 py-1 rounded bg-gh-green hover:bg-gh-greenHover text-white font-mono text-[11px] font-bold transition">
+              ⚡ Apply All Rolled Damage
+            </button>
+          </div>
+          <div id="gm-attack-queue-list" class="space-y-1.5 text-xs"></div>
+        </div>
+
+        <!-- Manual Opening HP Adjustments -->
+        <div class="space-y-1.5">
+          <span class="text-xs font-mono font-semibold text-gh-heading">Manual Opening HP Overrides</span>
+          <div id="gm-openings-list" class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs font-mono"></div>
+        </div>
+
+        <!-- End GM Turn -->
+        <button id="next-turn-btn" onclick="dispatchAction({ type: 'NEXT_PLAYER_TURN' })" disabled class="w-full py-2.5 px-4 rounded-lg bg-gh-orange hover:bg-gh-orange/80 disabled:opacity-40 disabled:cursor-not-allowed text-gh-bg font-bold text-xs font-mono transition">
+          ⏭ End GM Turn → Next Player Round
+        </button>
+      </div>
+
+    </section>
+  </main>
+
+  <script>
+    // =========================================================================
+    // 1. GAME CONSTANTS & CONFIGURATION
+    // =========================================================================
+    const COLOR_POOLS = {
+      standard: [
+        { emoji: '⬜', label: 'White' },
+        { emoji: '🟫', label: 'Brown' },
+        { emoji: '⬛', label: 'Black' }
+      ],
+      prismatic: [
+        { emoji: '⬜', label: 'White' },
+        { emoji: '🟫', label: 'Brown' },
+        { emoji: '⬛', label: 'Black' },
+        { emoji: '🟩', label: 'Green' },
+        { emoji: '🟥', label: 'Red' },
+        { emoji: '🟪', label: 'Purple' }
+      ],
+      obsidian: [{ emoji: '⬛', label: 'Obsidian' }],
+      alabaster: [{ emoji: '⬜', label: 'Alabaster' }],
+      verdant: [{ emoji: '🟩', label: 'Verdant' }],
+      hounds: [{ emoji: '🐕', label: 'Hound' }],
+      cavalry: [{ emoji: '🐎', label: 'Cavalry' }]
+    };
+
+    const CATEGORY_CONFIG = {
+      bite: {
+        name: 'Bite & Breath',
+        colorClass: 'text-gh-orange',
+        subs: [
+          { id: 'crushing_bite', label: 'Crushing Bite', die: 10, group: 'bite' },
+          { id: 'frost_breath', label: 'Frost Breath', die: 10, group: 'bite' },
+          { id: 'venom_spit', label: 'Venom Spit', die: 8, group: 'bite' },
+          { id: 'flame_burst', label: 'Flame Burst', die: 10, group: 'bite' },
+          { id: 'roar_shockwave', label: 'Roar Shockwave', die: 8, group: 'bite' }
+        ]
+      },
+      claws: {
+        name: 'Claws & Strikes',
+        colorClass: 'text-gh-blue',
+        subs: [
+          { id: 'heavy_slash', label: 'Heavy Slash', die: 6, group: 'claws' },
+          { id: 'quick_jab', label: 'Quick Jab', die: 4, group: 'claws' },
+          { id: 'grappling_slam', label: 'Grappling Slam', die: 6, group: 'claws' },
+          { id: 'feint_strike', label: 'Feint Strike', die: 4, group: 'claws' }
+        ]
+      },
+      tail: {
+        name: 'Tail & Body',
+        colorClass: 'text-gh-purple',
+        subs: [
+          { id: 'heavy_tail', label: 'Heavy Tail Damage', die: 10, group: 'tail' },
+          { id: 'soft_tail', label: 'Soft Tail Damage', die: 8, group: 'tail' },
+          { id: 'heavy_body', label: 'Heavy Body Damage', die: 10, group: 'body' },
+          { id: 'soft_body', label: 'Soft Body Damage', die: 8, group: 'body' }
+        ]
+      }
+    };
+
+    // =========================================================================
+    // 2. AUTHORITATIVE GAME STATE & LOCAL SESSION STATE
+    // =========================================================================
+    function createInitialOpenings() {
+      return [
+        { id: 'HLE1', label: 'HLE1', side: 'left', slot: 0, hp: 0, maxHp: 15, active: false, color: null, depleted: false, depletedThisTurn: false, failStreak: 0, timesDepleted: 0 },
+        { id: 'HLE2', label: 'HLE2', side: 'left', slot: 1, hp: 0, maxHp: 15, active: false, color: null, depleted: false, depletedThisTurn: false, failStreak: 0, timesDepleted: 0 },
+        { id: 'HLE3', label: 'HLE3', side: 'left', slot: 2, hp: 0, maxHp: 15, active: false, color: null, depleted: false, depletedThisTurn: false, failStreak: 0, timesDepleted: 0 },
+        { id: 'HLE4', label: 'HLE4', side: 'right', slot: 0, hp: 0, maxHp: 15, active: false, color: null, depleted: false, depletedThisTurn: false, failStreak: 0, timesDepleted: 0 },
+        { id: 'HLE5', label: 'HLE5', side: 'right', slot: 1, hp: 0, maxHp: 15, active: false, color: null, depleted: false, depletedThisTurn: false, failStreak: 0, timesDepleted: 0 },
+        { id: 'HLE6', label: 'HLE6', side: 'right', slot: 2, hp: 0, maxHp: 15, active: false, color: null, depleted: false, depletedThisTurn: false, failStreak: 0, timesDepleted: 0 }
+      ];
+    }
+
+    let gameState = {
+      round: 1,
+      phase: 'PLAYER_PLAN', // 'PLAYER_PLAN' | 'GM_RESOLVE'
+      colorMode: 'standard',
+      openings: createInitialOpenings(),
+      attacks: [],
+      nextAttackId: 1,
+      holesDefeated: 0,
+      playerStats: {
+        locked: false,
+        specialties: { bite: 0, claws: 0, tail: 0 }, // 7 points max
+        core: { stamina: 0, dex: 0 }, // 3 points max
+        weakness: 'bite', // 'bite' | 'tail' | 'body'
+        currentStamina: 50,
+        fatigue: 0
+      },
+      logs: [
+        { tag: 'SYSTEM', text: 'Chamber initialized. GM: click "Roll 1d6 Populate Openings" to begin.', color: 'text-gh-blue' }
+      ]
+    };
+
+    const appSession = {
+      role: 'SOLO', // 'SOLO' | 'GM' | 'PLAYER'
+      activeView: 'PLAYER', // Used in SOLO mode ('PLAYER' | 'GM')
+      peer: null,
+      conn: null,
+      roomCode: null,
+      selectedWeapon: 'bite',
+      selectedClawSlot: 0,
+      selectedSubs: {
+        bite: 'crushing_bite',
+        claws0: 'heavy_slash',
+        claws1: 'heavy_slash',
+        tail: 'heavy_tail'
+      }
+    };
+
+    // =========================================================================
+    // 3. SOUND EFFECTS & UI HELPERS
+    // =========================================================================
+    const AudioFX = {
+      ctx: null,
+      playTone(freq = 440, duration = 0.08, type = 'sine') {
+        try {
+          if (!this.ctx) {
+            const AudioCtx = window.AudioContext || window.webkitAudioContext;
+            if (AudioCtx) this.ctx = new AudioCtx();
+          }
+          if (!this.ctx) return;
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          osc.type = type;
+          osc.frequency.setValueAtTime(freq, this.ctx.currentTime);
+          gain.gain.setValueAtTime(0.05, this.ctx.currentTime);
+          gain.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + duration);
+          osc.connect(gain);
+          gain.connect(this.ctx.destination);
+          osc.start();
+          osc.stop(this.ctx.currentTime + duration);
+        } catch (e) {
+          // Ignore audio autoplay blocks
+        }
+      }
+    };
+
+    let toastTimer = null;
+    function showToast(msg) {
+      const banner = document.getElementById('toast-banner');
+      const textEl = document.getElementById('toast-message');
+      if (!banner || !textEl) return;
+      textEl.textContent = msg;
+      banner.classList.remove('hidden');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => banner.classList.add('hidden'), 3200);
+    }
+
+    function addLog(tag, text, color = 'text-gh-text') {
+      gameState.logs.unshift({ tag, text, color });
+      if (gameState.logs.length > 50) gameState.logs.pop();
+    }
+
+    function pickRandomColor(mode) {
+      const pool = COLOR_POOLS[mode || 'standard'] || COLOR_POOLS.standard;
+      return pool[Math.floor(Math.random() * pool.length)];
+    }
+
+    function getMaxStamina() {
+      const bonus = (gameState.playerStats.core.stamina || 0) * 10;
+      const fatiguePenalty = (gameState.playerStats.fatigue || 0) * 10;
+      return Math.max(10, 50 + bonus - fatiguePenalty);
+    }
+
+    function computeAttackModifier(type, subGroup) {
+      const specBonus = gameState.playerStats.specialties[type] || 0;
+      const dexBonus = gameState.playerStats.core.dex || 0;
+      const weaknessBonus = (gameState.playerStats.weakness === subGroup) ? 2 : 0;
+      return specBonus + dexBonus + weaknessBonus;
+    }
+
+    function recalcQueuedAttackMods() {
+      gameState.attacks.forEach(atk => {
+        if (!atk.rolled) {
+          atk.mod = computeAttackModifier(atk.type, atk.subGroup || atk.type);
+        }
+      });
+    }
+
+    function applyStaminaDamage(amount, sourceLabel) {
+      if (amount <= 0) return;
+      gameState.playerStats.currentStamina = Math.max(0, gameState.playerStats.currentStamina - amount);
+      addLog('STAMINA', `-${amount} Stamina from ${sourceLabel} (${gameState.playerStats.currentStamina}/${getMaxStamina()} left).`, 'text-gh-orange');
+
+      if (gameState.playerStats.currentStamina === 0) {
+        gameState.playerStats.fatigue = (gameState.playerStats.fatigue || 0) + 1;
+        const newMax = getMaxStamina();
+        gameState.playerStats.currentStamina = newMax;
+        addLog('FATIGUE', `Stamina depleted! Fatigue increased to ${gameState.playerStats.fatigue}. Max Stamina permanently reduced by 10 (now ${newMax}).`, 'text-gh-red');
+      }
+    }
+
+    // =========================================================================
+    // 4. PEERJS TWO-SCREEN SYNC & SESSION MANAGEMENT
+    // =========================================================================
+    function openRoleModal() {
+      document.getElementById('role-modal').classList.remove('hidden');
+    }
+
+    function closeRoleModal() {
+      document.getElementById('role-modal').classList.add('hidden');
+    }
+
+    function generateRoomCode() {
+      const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
+      let code = '';
+      for (let i = 0; i < 4; i++) code += chars[Math.floor(Math.random() * chars.length)];
+      return code;
+    }
+
+    function startSoloLocal() {
+      if (appSession.peer) {
+        appSession.peer.destroy();
+        appSession.peer = null;
+      }
+      appSession.role = 'SOLO';
+      appSession.activeView = 'PLAYER';
+      closeRoleModal();
+      renderAll();
+    }
+
+    function setActiveView(view) {
+      appSession.activeView = view;
+      renderAll();
+    }
+
+    function startAsGM() {
+      const code = generateRoomCode();
+      appSession.role = 'GM';
+      appSession.roomCode = code;
+      closeRoleModal();
+      updateSyncStatus('CONNECTING...', 'bg-gh-orange');
+
+      try {
+        if (appSession.peer) appSession.peer.destroy();
+        appSession.peer = new Peer('chamber-breach-' + code);
+
+        appSession.peer.on('open', () => {
+          updateSyncStatus(`GM HOST · ROOM ${code}`, 'bg-gh-greenHover');
+          document.getElementById('copy-link-btn').classList.remove('hidden');
+          addLog('SYNC', `Hosting Room ${code}. Share the code or Player Link to sync screens.`, 'text-gh-greenHover');
+          renderAll();
+        });
+
+        appSession.peer.on('connection', conn => {
+          appSession.conn = conn;
+          conn.on('open', () => {
+            updateSyncStatus(`GM LIVE · ROOM ${code} (PLAYER CONNECTED)`, 'bg-gh-greenHover');
+            showToast('Player connected to your session!');
+            broadcastState();
+          });
+          conn.on('data', msg => {
+            if (msg && msg.type === 'ACTION') {
+              processAuthoritativeAction(msg.action);
+            }
+          });
+          conn.on('close', () => {
+            updateSyncStatus(`GM HOST · ROOM ${code} (DISCONNECTED)`, 'bg-gh-orange');
+            showToast('Player disconnected.');
+          });
+        });
+
+        appSession.peer.on('error', () => {
+          showToast('PeerJS connection error; falling back to local mode.');
+          startSoloLocal();
+        });
+      } catch (e) {
+        startSoloLocal();
+      }
+      renderAll();
+    }
+
+    function joinAsPlayer(presetCode) {
+      const raw = presetCode || document.getElementById('join-code-input').value;
+      const code = (raw || '').trim().toUpperCase();
+      if (code.length !== 4) {
+        showToast('Enter a valid 4-letter Room Code.');
+        return;
+      }
+      appSession.role = 'PLAYER';
+      appSession.roomCode = code;
+      closeRoleModal();
+      updateSyncStatus(`CONNECTING TO ${code}...`, 'bg-gh-orange');
+
+      try {
+        if (appSession.peer) appSession.peer.destroy();
+        appSession.peer = new Peer();
+
+        appSession.peer.on('open', () => {
+          const conn = appSession.peer.connect('chamber-breach-' + code);
+          appSession.conn = conn;
+
+          conn.on('open', () => {
+            updateSyncStatus(`PLAYER SYNCED · ROOM ${code}`, 'bg-gh-greenHover');
+            showToast(`Connected to GM Room ${code}!`);
+          });
+
+          conn.on('data', msg => {
+            if (msg && msg.type === 'STATE_SYNC') {
+              gameState = msg.state;
+              renderAll();
+            }
+          });
+
+          conn.on('close', () => {
+            updateSyncStatus(`DISCONNECTED FROM ${code}`, 'bg-gh-red');
+            showToast('Lost connection to GM host.');
+          });
+        });
+
+        appSession.peer.on('error', () => {
+          showToast(`Could not reach Room ${code}. Check the code and try again.`);
+        });
+      } catch (e) {
+        showToast('Unable to initialize PeerJS client.');
+      }
+      renderAll();
+    }
+
+    function updateSyncStatus(label, dotClass) {
+      document.getElementById('sync-label').textContent = label;
+      const dot = document.getElementById('sync-dot');
+      dot.className = `w-2 h-2 rounded-full ${dotClass}`;
+    }
+
+    function copyInviteLink() {
+      if (!appSession.roomCode) return;
+      const url = `${window.location.origin}${window.location.pathname}?room=${appSession.roomCode}`;
+      const temp = document.createElement('input');
+      temp.value = url;
+      document.body.appendChild(temp);
+      temp.select();
+      document.execCommand('copy');
+      document.body.removeChild(temp);
+      showToast(`Copied invite link for Room ${appSession.roomCode}!`);
+    }
+
+    function broadcastState() {
+      if (appSession.role === 'GM' && appSession.conn && appSession.conn.open) {
+        appSession.conn.send({ type: 'STATE_SYNC', state: gameState });
+      }
+    }
+
+    // =========================================================================
+    // 5. ACTION DISPATCHER & AUTHORITATIVE GAME RULES
+    // =========================================================================
+    function dispatchAction(action) {
+      if (appSession.role === 'PLAYER') {
+        if (appSession.conn && appSession.conn.open) {
+          appSession.conn.send({ type: 'ACTION', action });
+        } else {
+          showToast('Not connected to a GM host.');
+        }
+        return;
+      }
+      processAuthoritativeAction(action);
+    }
+
+    function atkIsReadyToApply(atk) {
+      return atk && atk.rolled && !atk.applied;
+    }
+
+    function resolveSingleAttack(atk) {
+      if (!atk.rolled) {
+        const baseRoll = Math.floor(Math.random() * atk.die) + 1;
+        const modBonus = atk.mod || 0;
+        atk.baseRoll = baseRoll;
+        atk.result = baseRoll + modBonus;
+        atk.rolled = true;
+      }
+      atk.applied = true;
+
+      const modBonus = atk.mod || 0;
+      const baseRoll = typeof atk.baseRoll === 'number' ? atk.baseRoll : (atk.result - modBonus);
+      const totalDmg = atk.result;
+      const label = atk.subLabel || atk.type.toUpperCase();
+      const rollBreakdown = modBonus > 0 ? `${baseRoll}+${modBonus}=${totalDmg}` : `${totalDmg}`;
+
+      // Half-damage stamina recoil for non-Claw attacks
+      if (atk.type !== 'claws') {
+        const recoil = Math.floor(totalDmg / 2);
+        if (recoil > 0) {
+          applyStaminaDamage(recoil, `${label} recoil`);
+        }
+      }
+
+      const op = gameState.openings.find(o => o.id === atk.openingId);
+      if (op && op.active) {
+        op.hp = Math.max(0, op.hp - totalDmg);
+        if (op.hp === 0) {
+          op.active = false;
+          op.depleted = true;
+          op.depletedThisTurn = true;
+          op.failStreak = 0;
+          op.timesDepleted = (op.timesDepleted || 0) + 1;
+          gameState.holesDefeated = (gameState.holesDefeated || 0) + 1;
+          op.color = null;
+          const burstRoll = Math.floor(Math.random() * 20) + 1;
+          addLog('GM APPLY', `${label} applied ${rollBreakdown} (1d${atk.die}${modBonus > 0 ? `+${modBonus}` : ''}) on ${op.label} → CLEARED (0 HP)!`, 'text-gh-red');
+          applyStaminaDamage(burstRoll, `${op.label} depletion burst (1d20)`);
+        } else {
+          addLog('GM APPLY', `${label} applied ${rollBreakdown} (1d${atk.die}${modBonus > 0 ? `+${modBonus}` : ''}) on ${op.label} → ${op.hp} HP left.`, 'text-gh-orange');
+        }
+      } else {
+        addLog('MISS', `${label} (${rollBreakdown}) struck already-closed ${atk.openingId}.`, 'text-gh-muted');
+      }
+    }
+
+    function processAuthoritativeAction(action) {
+      switch (action.type) {
+        case 'ROLL_1D6_OPENINGS': {
+          const count = Math.floor(Math.random() * 6) + 1;
+          const indices = [0, 1, 2, 3, 4, 5].sort(() => Math.random() - 0.5);
+          const activeSet = new Set(indices.slice(0, count));
+
+          gameState.openings = createInitialOpenings().map((op, idx) => {
+            const isActive = activeSet.has(idx);
+            return {
+              ...op,
+              active: isActive,
+              hp: isActive ? 15 : 0,
+              color: isActive ? pickRandomColor(gameState.colorMode) : null
+            };
+          });
+          gameState.attacks = [];
+          gameState.phase = 'PLAYER_PLAN';
+          gameState.round = 1;
+          addLog('GM ROLL', `Rolled 1d6 → ${count} Opening(s) activated with 15 HP each.`, 'text-gh-greenHover');
+          AudioFX.playTone(580, 0.12, 'triangle');
+          break;
+        }
+
+        case 'SET_PALETTE': {
+          gameState.colorMode = action.mode;
+          gameState.openings.forEach(op => {
+            if (op.active) {
+              op.color = pickRandomColor(gameState.colorMode);
+            }
+          });
+          addLog('GM', `Changed chamber theme to ${action.mode.toUpperCase()}.`, 'text-gh-blue');
+          break;
+        }
+
+        case 'ASSIGN_ATTACK': {
+          if (gameState.phase !== 'PLAYER_PLAN') return;
+          if (gameState.attacks.length >= 3) {
+            showToast('Maximum 3 attacks per turn reached!');
+            return;
+          }
+          const op = gameState.openings.find(o => o.id === action.openingId);
+          if (!op || !op.active) {
+            showToast('Target an active green Opening!');
+            return;
+          }
+
+          const weapon = action.weapon; // 'bite' | 'claws' | 'tail'
+          const clawSlot = typeof action.clawSlot === 'number' ? action.clawSlot : 0;
+
+          // Check slot availability
+          if (weapon === 'bite' && gameState.attacks.some(a => a.type === 'bite')) {
+            showToast('Bite & Breath is already assigned this turn!');
+            return;
+          }
+          if (weapon === 'tail' && gameState.attacks.some(a => a.type === 'tail')) {
+            showToast('Tail & Body is already assigned this turn!');
+            return;
+          }
+          if (weapon === 'claws' && gameState.attacks.some(a => a.type === 'claws' && a.clawSlot === clawSlot)) {
+            showToast(`Claws ${clawSlot === 0 ? 'I' : 'II'} is already assigned this turn!`);
+            return;
+          }
+
+          // Wall exclusivity: Bite & Breath and Tail & Body cannot share a wall
+          if (weapon === 'bite' || weapon === 'tail') {
+            const otherPrimary = weapon === 'bite' ? 'tail' : 'bite';
+            const conflict = gameState.attacks.some(a => {
+              if (a.type !== otherPrimary) return false;
+              const targetOp = gameState.openings.find(o => o.id === a.openingId);
+              return targetOp && targetOp.side === op.side;
+            });
+            if (conflict) {
+              showToast('Bite & Breath and Tail & Body cannot target the same wall!');
+              return;
+            }
+          }
+
+          const cat = CATEGORY_CONFIG[weapon];
+          const subObj = cat.subs.find(s => s.id === action.subId) || cat.subs[0];
+          const mod = computeAttackModifier(weapon, subObj.group);
+
+          gameState.attacks.push({
+            id: gameState.nextAttackId++,
+            type: weapon,
+            clawSlot: weapon === 'claws' ? clawSlot : null,
+            subId: subObj.id,
+            subLabel: subObj.label,
+            subGroup: subObj.group,
+            die: subObj.die,
+            mod,
+            openingId: op.id,
+            rolled: false,
+            result: null,
+            baseRoll: null,
+            applied: false
+          });
+          AudioFX.playTone(460, 0.06);
+          break;
+        }
+
+        case 'REMOVE_ATTACK': {
+          if (gameState.phase !== 'PLAYER_PLAN') return;
+          const idx = gameState.attacks.findIndex(a => a.id === action.attackId);
+          if (idx === -1) return;
+          if (gameState.attacks[idx].rolled) {
+            showToast('Rolled attacks cannot be removed.');
+            return;
+          }
+          gameState.attacks.splice(idx, 1);
+          AudioFX.playTone(340, 0.05);
+          break;
+        }
+
+        case 'CLEAR_ATTACKS': {
+          if (gameState.phase !== 'PLAYER_PLAN') return;
+          if (gameState.attacks.some(a => a.rolled)) {
+            showToast('Cannot clear attacks after rolling.');
+            return;
+          }
+          gameState.attacks = [];
+          break;
+        }
+
+        case 'PLAYER_ROLL_ATTACK': {
+          if (gameState.phase !== 'PLAYER_PLAN') return;
+          const atk = gameState.attacks.find(a => a.id === action.attackId);
+          if (!atk) return;
+          if (atk.rolled) {
+            showToast('You can only roll each assigned attack once!');
+            return;
+          }
+          const baseRoll = Math.floor(Math.random() * atk.die) + 1;
+          const modBonus = atk.mod || 0;
+          atk.rolled = true;
+          atk.baseRoll = baseRoll;
+          atk.result = baseRoll + modBonus;
+          atk.applied = false;
+          addLog('PLAYER', `Rolled & locked ${atk.subLabel || atk.type.toUpperCase()} against ${atk.openingId} (hidden until GM resolves).`, 'text-gh-blue');
+          AudioFX.playTone(520, 0.09, 'triangle');
+          break;
+        }
+
+        case 'LOCK_IN': {
+          if (gameState.phase !== 'PLAYER_PLAN') return;
+          if (gameState.attacks.length === 0) {
+            showToast('Assign at least 1 attack before locking in.');
+            return;
+          }
+          if (gameState.attacks.some(a => !a.rolled)) {
+            showToast('Roll all assigned attacks once before locking in!');
+            return;
+          }
+          gameState.phase = 'GM_RESOLVE';
+          addLog('LOCK IN', `Player locked in ${gameState.attacks.length} rolled attack(s). Passing turn to GM.`, 'text-gh-orange');
+          AudioFX.playTone(660, 0.14, 'triangle');
+          break;
+        }
+
+        case 'RESOLVE_ATTACK': {
+          if (gameState.phase !== 'GM_RESOLVE') return;
+          const atk = gameState.attacks.find(a => a.id === action.attackId && atkIsReadyToApply(a));
+          if (!atk) return;
+          resolveSingleAttack(atk);
+          AudioFX.playTone(500, 0.1, 'sawtooth');
+          break;
+        }
+
+        case 'RESOLVE_ALL_ATTACKS': {
+          if (gameState.phase !== 'GM_RESOLVE') return;
+          const unapplied = gameState.attacks.filter(a => atkIsReadyToApply(a));
+          if (unapplied.length === 0) return;
+          unapplied.forEach(atk => resolveSingleAttack(atk));
+          AudioFX.playTone(540, 0.14, 'sawtooth');
+          break;
+        }
+
+        case 'ADJUST_HP': {
+          const op = gameState.openings.find(o => o.id === action.openingId);
+          if (!op) return;
+          const wasActive = op.active;
+          const nextHp = Math.max(0, Math.min(op.maxHp, op.hp + action.delta));
+          op.hp = nextHp;
+          op.active = op.hp > 0;
+
+          if (op.active && !wasActive) {
+            op.color = pickRandomColor(gameState.colorMode);
+            op.depleted = false;
+            op.depletedThisTurn = false;
+          }
+          if (!op.active) {
+            op.color = null;
+            if (wasActive) {
+              op.depleted = true;
+              op.depletedThisTurn = true;
+              op.failStreak = 0;
+              op.timesDepleted = (op.timesDepleted || 0) + 1;
+              gameState.holesDefeated = (gameState.holesDefeated || 0) + 1;
+              const burstRoll = Math.floor(Math.random() * 20) + 1;
+              applyStaminaDamage(burstRoll, `${op.label} depleted (1d20)`);
+            }
+          }
+          addLog('GM', `Adjusted ${op.label} to ${op.hp} HP (${op.active ? 'ACTIVE' : 'CLOSED'}).`, 'text-gh-blue');
+          AudioFX.playTone(400, 0.05);
+          break;
+        }
+
+        case 'NEXT_PLAYER_TURN': {
+          if (gameState.phase !== 'GM_RESOLVE') return;
+          gameState.round += 1;
+          gameState.phase = 'PLAYER_PLAN';
+          gameState.attacks = [];
+          appSession.selectedWeapon = 'bite';
+          appSession.selectedClawSlot = 0;
+
+          const totalDefeated = gameState.holesDefeated || 0;
+          const reopenedList = [];
+
+          gameState.openings.forEach(op => {
+            op.depleted = false;
+            if (!op.active) {
+              if (op.depletedThisTurn) {
+                op.depletedThisTurn = false;
+              } else {
+                const baseChance = 20 + (op.failStreak || 0) * 20;
+                const globalBoost = totalDefeated * 5;
+                const holeBoost = (op.timesDepleted || 0) * 10;
+                const totalChance = Math.min(100, baseChance + globalBoost + holeBoost);
+                const roll = Math.random() * 100;
+
+                if (roll < totalChance) {
+                  op.active = true;
+                  op.hp = op.maxHp;
+                  op.color = pickRandomColor(gameState.colorMode);
+                  op.failStreak = 0;
+                  reopenedList.push(`${op.label} (${totalChance}%)`);
+                } else {
+                  op.failStreak = (op.failStreak || 0) + 1;
+                }
+              }
+            }
+          });
+
+          if (reopenedList.length > 0) {
+            addLog('REOPEN', `Closed hole(s) reopened at 15 HP: ${reopenedList.join(', ')}.`, 'text-gh-greenHover');
+          }
+          addLog('ROUND', `Round ${gameState.round} started. Player may assign and roll up to 3 attacks.`, 'text-gh-greenHover');
+          AudioFX.playTone(620, 0.12);
+          break;
+        }
+
+        case 'ADJUST_STAT': {
+          if (gameState.playerStats.locked) return;
+          if (action.pool === 'spec') {
+            const specs = gameState.playerStats.specialties;
+            const total = specs.bite + specs.claws + specs.tail;
+            if (action.delta > 0 && total >= 7) return;
+            if (action.delta < 0 && specs[action.key] <= 0) return;
+            specs[action.key] += action.delta;
+            recalcQueuedAttackMods();
+          } else if (action.pool === 'core') {
+            const core = gameState.playerStats.core;
+            const total = core.stamina + core.dex;
+            if (action.delta > 0 && total >= 3) return;
+            if (action.delta < 0 && core[action.key] <= 0) return;
+            core[action.key] += action.delta;
+            if (action.key === 'stamina') {
+              gameState.playerStats.currentStamina = getMaxStamina();
+            }
+            recalcQueuedAttackMods();
+          }
+          break;
+        }
+
+        case 'SET_WEAKNESS': {
+          if (gameState.playerStats.locked) return;
+          gameState.playerStats.weakness = action.value;
+          recalcQueuedAttackMods();
+          break;
+        }
+
+        case 'TOGGLE_LOCK_STATS': {
+          gameState.playerStats.locked = !gameState.playerStats.locked;
+          addLog('SHEET', gameState.playerStats.locked ? 'Player locked in Character Sheet stats.' : 'Player unlocked Character Sheet stats.', 'text-gh-blue');
+          break;
+        }
+      }
+
+      broadcastState();
+      renderAll();
+    }
+
+    // =========================================================================
+    // 6. LOCAL UI SELECTION HANDLERS
+    // =========================================================================
+    function selectWeapon(weapon, clawSlot = 0) {
+      appSession.selectedWeapon = weapon;
+      appSession.selectedClawSlot = clawSlot;
+      renderAll();
+    }
+
+    function selectSubOption(subId) {
+      const key = appSession.selectedWeapon === 'claws'
+        ? `claws${appSession.selectedClawSlot}`
+        : appSession.selectedWeapon;
+      appSession.selectedSubs[key] = subId;
+      renderAll();
+    }
+
+    function handleHoleClick(openingId) {
+      const key = appSession.selectedWeapon === 'claws'
+        ? `claws${appSession.selectedClawSlot}`
+        : appSession.selectedWeapon;
+      dispatchAction({
+        type: 'ASSIGN_ATTACK',
+        openingId,
+        weapon: appSession.selectedWeapon,
+        clawSlot: appSession.selectedClawSlot,
+        subId: appSession.selectedSubs[key]
+      });
+    }
+
+    // =========================================================================
+    // 7. SVG CHAMBER & UI RENDERING
+    // =========================================================================
+    function renderChamber() {
+      const layer = document.getElementById('openings-layer');
+      if (!layer) return;
+
+      const slotY = [92, 185, 278];
+
+      layer.innerHTML = gameState.openings.map(op => {
+        const isLeft = op.side === 'left';
+        const cx = isLeft ? 185 : 455;
+        const cy = slotY[op.slot];
+        const hpX = isLeft ? 154 : 486;
+        const hpAnchor = isLeft ? 'end' : 'start';
+
+        const assigned = gameState.attacks.filter(a => a.openingId === op.id);
+        const spritesMarkup = assigned.map((atk, i) => {
+          const offsetX = isLeft ? (30 + i * 24) : (-30 - i * 24);
+          const badgeColor = atk.type === 'bite' ? '#d29922' : (atk.type === 'tail' ? '#a371f7' : '#58a6ff');
+          const icon = atk.type === 'bite' ? '🦷' : (atk.type === 'tail' ? '🐉' : '🐾');
+          return `
+            <g transform="translate(${cx + offsetX}, ${cy})">
+              <circle r="11" fill="#161b22" stroke="${badgeColor}" stroke-width="1.8" />
+              <text y="4" text-anchor="middle" font-size="11">${icon}</text>
+            </g>
+          `;
+        }).join('');
+
+        return `
+          <g class="${op.active ? 'hole-active' : 'hole-closed'}" onclick="handleHoleClick('${op.id}')">
+            <!-- Opening Circle Sprite -->
+            <circle cx="${cx}" cy="${cy}" r="18" fill="${op.active ? '#122b1d' : '#2b1416'}" stroke="${op.active ? '#3fb950' : '#f85149'}" stroke-width="3" />
+            <text x="${cx}" y="${cy + 4}" text-anchor="middle" fill="${op.active ? '#f0f6fc' : '#8b949e'}" font-family="JetBrains Mono, monospace" font-weight="700" font-size="10">${op.label}</text>
+
+            <!-- Remaining HP Pool Outside Wall (Left of Left Holes, Right of Right Holes) -->
+            <text x="${hpX}" y="${cy - 2}" text-anchor="${hpAnchor}" fill="${op.active ? '#f0f6fc' : '#8b949e'}" font-family="JetBrains Mono, monospace" font-weight="700" font-size="16">
+              ${op.active && op.color ? (isLeft ? `${op.color.emoji} ${op.hp} HP` : `${op.hp} HP ${op.color.emoji}`) : `${op.hp} HP`}
+            </text>
+            <text x="${hpX}" y="${cy + 14}" text-anchor="${hpAnchor}" fill="${op.active ? '#3fb950' : '#f85149'}" font-family="JetBrains Mono, monospace" font-size="10">
+              ${op.active ? (op.color ? `${op.color.label.toUpperCase()} · ACTIVE` : 'ACTIVE') : 'CLOSED'}
+            </text>
+
+            <!-- Turn Depletion Badge vs Persistent Depletion Counter -->
+            ${op.depleted
+              ? `<text x="${hpX}" y="${cy + 30}" text-anchor="${hpAnchor}" font-size="14">🍆💦</text>`
+              : ((op.timesDepleted || 0) > 0
+                ? `<text x="${isLeft ? 12 : 628}" y="${cy + 5}" text-anchor="${isLeft ? 'start' : 'end'}" fill="#58a6ff" font-family="JetBrains Mono, monospace" font-weight="700" font-size="12">💦 x${op.timesDepleted}</text>`
+                : '')}
+
+            <!-- Attached Attack Sprites Inside Chamber -->
+            ${spritesMarkup}
+          </g>
+        `;
+      }).join('');
+    }
+
+    function renderUI() {
+      const isPlayerTurn = gameState.phase === 'PLAYER_PLAN';
+      const activeOpenings = gameState.openings.filter(o => o.active).length;
+
+      // Top telemetry
+      document.getElementById('round-display').textContent = gameState.round;
+      document.getElementById('active-count-display').textContent = `${activeOpenings} / 6`;
+
+      const phaseBadge = document.getElementById('phase-badge');
+      if (isPlayerTurn) {
+        phaseBadge.textContent = 'PLAYER PLANNING';
+        phaseBadge.className = 'ml-1 px-2 py-0.5 rounded bg-gh-green/20 text-gh-greenHover border border-gh-green/40 font-bold';
+      } else {
+        phaseBadge.textContent = 'GM RESOLUTION';
+        phaseBadge.className = 'ml-1 px-2 py-0.5 rounded bg-gh-orange/20 text-gh-orange border border-gh-orange/40 font-bold';
+      }
+
+      // Role / Perspective visibility
+      const soloSwitcher = document.getElementById('solo-switcher');
+      const playerCard = document.getElementById('player-control-card');
+      const gmCard = document.getElementById('gm-control-card');
+
+      if (appSession.role === 'SOLO') {
+        soloSwitcher.classList.remove('hidden');
+        const isViewingPlayer = appSession.activeView === 'PLAYER';
+        document.getElementById('view-player-btn').className = isViewingPlayer
+          ? 'px-2.5 py-1 rounded-md bg-gh-blue text-gh-bg font-bold transition'
+          : 'px-2.5 py-1 rounded-md text-gh-muted hover:text-gh-heading transition';
+        document.getElementById('view-gm-btn').className = !isViewingPlayer
+          ? 'px-2.5 py-1 rounded-md bg-gh-purple text-gh-bg font-bold transition'
+          : 'px-2.5 py-1 rounded-md text-gh-muted hover:text-gh-heading transition';
+        playerCard.classList.toggle('hidden', !isViewingPlayer);
+        gmCard.classList.toggle('hidden', isViewingPlayer);
+      } else {
+        soloSwitcher.classList.add('hidden');
+        playerCard.classList.toggle('hidden', appSession.role !== 'PLAYER');
+        gmCard.classList.toggle('hidden', appSession.role !== 'GM');
+      }
+
+      // Attack Slot Counters & Highlights
+      const biteUsed = gameState.attacks.some(a => a.type === 'bite');
+      const claws0Used = gameState.attacks.some(a => a.type === 'claws' && a.clawSlot === 0);
+      const claws1Used = gameState.attacks.some(a => a.type === 'claws' && a.clawSlot === 1);
+      const tailUsed = gameState.attacks.some(a => a.type === 'tail');
+
+      document.getElementById('count-bite').textContent = biteUsed ? '0/1' : '1/1';
+      document.getElementById('count-claws-0').textContent = claws0Used ? '0/1' : '1/1';
+      document.getElementById('count-claws-1').textContent = claws1Used ? '0/1' : '1/1';
+      document.getElementById('count-tail').textContent = tailUsed ? '0/1' : '1/1';
+
+      const biteSub = CATEGORY_CONFIG.bite.subs.find(s => s.id === appSession.selectedSubs.bite);
+      const claws0Sub = CATEGORY_CONFIG.claws.subs.find(s => s.id === appSession.selectedSubs.claws0);
+      const claws1Sub = CATEGORY_CONFIG.claws.subs.find(s => s.id === appSession.selectedSubs.claws1);
+      const tailSub = CATEGORY_CONFIG.tail.subs.find(s => s.id === appSession.selectedSubs.tail);
+
+      document.getElementById('sublabel-bite').textContent = `${biteSub.label} (1d${biteSub.die})`;
+      document.getElementById('sublabel-claws-0').textContent = `${claws0Sub.label} (1d${claws0Sub.die})`;
+      document.getElementById('sublabel-claws-1').textContent = `${claws1Sub.label} (1d${claws1Sub.die})`;
+      document.getElementById('sublabel-tail').textContent = `${tailSub.label} (1d${tailSub.die})`;
+
+      const slotButtons = [
+        { id: 'weapon-btn-bite', active: appSession.selectedWeapon === 'bite', used: biteUsed },
+        { id: 'weapon-btn-claws-0', active: appSession.selectedWeapon === 'claws' && appSession.selectedClawSlot === 0, used: claws0Used },
+        { id: 'weapon-btn-claws-1', active: appSession.selectedWeapon === 'claws' && appSession.selectedClawSlot === 1, used: claws1Used },
+        { id: 'weapon-btn-tail', active: appSession.selectedWeapon === 'tail', used: tailUsed }
+      ];
+      slotButtons.forEach(btn => {
+        const el = document.getElementById(btn.id);
+        el.className = `p-2 rounded-lg border text-left transition ${
+          btn.active
+            ? 'bg-gh-subtle border-gh-blue ring-1 ring-gh-blue'
+            : 'bg-gh-bg border-gh-border hover:border-gh-muted'
+        } ${btn.used ? 'opacity-50' : ''}`;
+      });
+
+      // Sub-technique Radio Options
+      const currentCat = CATEGORY_CONFIG[appSession.selectedWeapon];
+      const subKey = appSession.selectedWeapon === 'claws'
+        ? `claws${appSession.selectedClawSlot}`
+        : appSession.selectedWeapon;
+      const selectedSubId = appSession.selectedSubs[subKey];
+
+      document.getElementById('sub-options-container').innerHTML = currentCat.subs.map(sub => {
+        const checked = sub.id === selectedSubId;
+        return `
+          <label onclick="selectSubOption('${sub.id}')" class="flex items-center justify-between px-2.5 py-1.5 rounded border cursor-pointer text-xs font-mono transition ${
+            checked
+              ? 'bg-gh-card border-gh-blue text-gh-heading'
+              : 'bg-gh-card/40 border-gh-border text-gh-muted hover:text-gh-heading'
+          }">
+            <span class="flex items-center gap-2 truncate">
+              <input type="radio" name="sub-tech" ${checked ? 'checked' : ''} class="accent-[#58a6ff]" />
+              <span class="truncate">${sub.label}</span>
+            </span>
+            <span class="ml-1 text-[11px] font-bold text-gh-blue">1d${sub.die}</span>
+          </label>
+        `;
+      }).join('');
+
+      // Queued Attacks & Player Single-Roll Lock-In Tray
+      const totalUsed = gameState.attacks.length;
+      document.getElementById('attack-total-count').textContent = totalUsed;
+
+      const lockInBtn = document.getElementById('lock-in-btn');
+      const allRolled = totalUsed > 0 && gameState.attacks.every(a => a.rolled);
+      lockInBtn.disabled = !isPlayerTurn || !allRolled;
+
+      const clearBtn = document.getElementById('clear-attacks-btn');
+      const anyRolled = gameState.attacks.some(a => a.rolled);
+      clearBtn.classList.toggle('hidden', !(totalUsed > 0 && isPlayerTurn && !anyRolled));
+
+      const summaryEl = document.getElementById('queued-summary-text');
+      if (totalUsed === 0) {
+        summaryEl.innerHTML = 'None assigned yet. Choose a category &amp; technique, then click a green Opening (Bite &amp; Tail cannot share a wall).';
+      } else {
+        summaryEl.innerHTML = `<div class="mt-1.5 space-y-1.5">${gameState.attacks.map(a => {
+          const modStr = a.mod > 0 ? `+${a.mod}` : '';
+          const statusTag = a.rolled
+            ? `<span class="px-2 py-0.5 rounded bg-gh-green/20 text-gh-greenHover border border-gh-green/40 font-mono text-[11px] font-semibold">🔒 Rolled &amp; Locked</span>`
+            : (isPlayerTurn
+              ? `<button onclick="dispatchAction({ type: 'PLAYER_ROLL_ATTACK', attackId: ${a.id} })" class="px-2.5 py-0.5 rounded bg-gh-blue hover:bg-gh-blue/80 text-gh-bg font-mono text-[11px] font-bold transition">🎲 Roll Once (1d${a.die}${modStr})</button>`
+              : `<span class="text-[11px] font-mono text-gh-muted">Locked</span>`);
+          const removeBtn = (isPlayerTurn && !a.rolled)
+            ? `<button onclick="dispatchAction({ type: 'REMOVE_ATTACK', attackId: ${a.id} })" class="text-gh-muted hover:text-gh-red font-mono text-xs ml-1.5" title="Remove attack">✕</button>`
+            : '';
+          return `
+            <div class="flex items-center justify-between bg-gh-card border border-gh-border rounded px-2.5 py-1.5">
+              <span class="font-mono text-xs text-gh-heading">${a.subLabel || a.type} (1d${a.die}${modStr}) → <span class="text-gh-blue">${a.openingId}</span></span>
+              <div class="flex items-center gap-1">${statusTag}${removeBtn}</div>
+            </div>
+          `;
+        }).join('')}</div>`;
+      }
+
+      // Character Sheet: STAMINA, FATIGUE, Specialties, Core Stats & HOLES DEFEATED
+      const maxStam = getMaxStamina();
+      const curStam = gameState.playerStats.currentStamina;
+      const pct = Math.max(0, Math.min(100, (curStam / maxStam) * 100));
+
+      document.getElementById('fatigue-badge').textContent = `FATIGUE: ${gameState.playerStats.fatigue || 0}`;
+      const stamReadout = document.getElementById('stamina-readout');
+      const stamBar = document.getElementById('stamina-bar-fill');
+      stamReadout.textContent = `${curStam} / ${maxStam}`;
+
+      if (pct <= 10) {
+        stamBar.className = 'h-full bg-gh-red transition-all duration-300';
+        stamReadout.className = 'font-bold text-gh-red';
+      } else if (pct <= 50) {
+        stamBar.className = 'h-full bg-gh-orange transition-all duration-300';
+        stamReadout.className = 'font-bold text-gh-orange';
+      } else {
+        stamBar.className = 'h-full bg-gh-greenHover transition-all duration-300';
+        stamReadout.className = 'font-bold text-gh-greenHover';
+      }
+      stamBar.style.width = `${pct}%`;
+
+      const statsLocked = gameState.playerStats.locked;
+      const lockStatsBtn = document.getElementById('lock-stats-btn');
+      lockStatsBtn.textContent = statsLocked ? '🔒 Stats Locked (Unlock)' : '🔓 Lock In Stats';
+
+      const specs = gameState.playerStats.specialties;
+      const specUsed = specs.bite + specs.claws + specs.tail;
+      document.getElementById('spec-points-left').textContent = statsLocked ? 'LOCKED' : `${7 - specUsed} pts left`;
+
+      const specItems = [
+        { key: 'bite', label: 'Bite' },
+        { key: 'claws', label: 'Claws' },
+        { key: 'tail', label: 'Tail' }
+      ];
+      document.getElementById('specialties-grid').innerHTML = specItems.map(item => `
+        <div class="bg-gh-card border border-gh-border rounded p-2 flex flex-col items-center gap-1">
+          <span class="text-gh-muted text-[11px]">${item.label}</span>
+          <div class="flex items-center gap-2">
+            ${!statsLocked ? `<button onclick="dispatchAction({ type: 'ADJUST_STAT', pool: 'spec', key: '${item.key}', delta: -1 })" class="w-5 h-5 rounded bg-gh-subtle hover:bg-gh-border text-gh-heading">-</button>` : ''}
+            <span class="font-bold text-gh-heading">+${specs[item.key]}</span>
+            ${!statsLocked ? `<button onclick="dispatchAction({ type: 'ADJUST_STAT', pool: 'spec', key: '${item.key}', delta: 1 })" class="w-5 h-5 rounded bg-gh-subtle hover:bg-gh-border text-gh-heading">+</button>` : ''}
+          </div>
+        </div>
+      `).join('');
+
+      const core = gameState.playerStats.core;
+      const coreUsed = core.stamina + core.dex;
+      document.getElementById('core-points-left').textContent = statsLocked ? 'LOCKED' : `${3 - coreUsed} pts left`;
+
+      const coreItems = [
+        { key: 'stamina', label: 'STAMINA' },
+        { key: 'dex', label: 'DEX (+1 DMG)' }
+      ];
+      document.getElementById('core-stats-list').innerHTML = coreItems.map(item => `
+        <div class="flex items-center justify-between bg-gh-card border border-gh-border rounded px-2 py-1.5">
+          <span class="text-gh-text">${item.label}</span>
+          <div class="flex items-center gap-2">
+            ${!statsLocked ? `<button onclick="dispatchAction({ type: 'ADJUST_STAT', pool: 'core', key: '${item.key}', delta: -1 })" class="w-5 h-5 rounded bg-gh-subtle hover:bg-gh-border text-gh-heading">-</button>` : ''}
+            <span class="font-bold text-gh-heading">${core[item.key]}</span>
+            ${!statsLocked ? `<button onclick="dispatchAction({ type: 'ADJUST_STAT', pool: 'core', key: '${item.key}', delta: 1 })" class="w-5 h-5 rounded bg-gh-subtle hover:bg-gh-border text-gh-heading">+</button>` : ''}
+          </div>
+        </div>
+      `).join('');
+
+      const weaknessSelect = document.getElementById('weakness-select');
+      weaknessSelect.value = gameState.playerStats.weakness;
+      weaknessSelect.disabled = statsLocked;
+
+      document.getElementById('holes-defeated-value').textContent = gameState.holesDefeated || 0;
+
+      // GM Controls
+      const paletteSelect = document.getElementById('palette-select');
+      if (paletteSelect) paletteSelect.value = gameState.colorMode;
+
+      const queueList = document.getElementById('gm-attack-queue-list');
+      const resolveAllBtn = document.getElementById('resolve-all-btn');
+      const unappliedAttacks = gameState.attacks.filter(a => atkIsReadyToApply(a));
+
+      if (gameState.attacks.length === 0) {
+        resolveAllBtn.classList.add('hidden');
+        queueList.innerHTML = `<div class="text-gh-muted bg-gh-bg border border-gh-border rounded p-2.5 text-center">Waiting for Player to assign, roll, and Lock In attacks.</div>`;
+      } else {
+        if (gameState.phase === 'GM_RESOLVE' && unappliedAttacks.length > 0) {
+          resolveAllBtn.classList.remove('hidden');
+          resolveAllBtn.textContent = '⚡ Apply All Rolled Damage';
+        } else {
+          resolveAllBtn.classList.add('hidden');
+        }
+
+        queueList.innerHTML = gameState.attacks.map(atk => {
+          const op = gameState.openings.find(o => o.id === atk.openingId);
+          const colorBadge = op && op.active && op.color ? `${op.color.emoji} ` : '';
+          const canApply = gameState.phase === 'GM_RESOLVE' && atk.rolled && !atk.applied;
+          const catCfg = CATEGORY_CONFIG[atk.type] || CATEGORY_CONFIG.bite;
+          const modStr = atk.mod > 0 ? `+${atk.mod}` : '';
+          const label = atk.subLabel || atk.type.toUpperCase();
+          const rollBadge = atk.rolled
+            ? `<span class="ml-1.5 px-1.5 py-0.5 rounded bg-gh-orange/20 border border-gh-orange/40 text-gh-orange font-bold">ROLLED: ${atk.result}</span>`
+            : `<span class="ml-1.5 px-1.5 py-0.5 rounded bg-gh-subtle text-gh-muted">Awaiting Player Roll</span>`;
+
+          return `
+            <div class="flex items-center justify-between bg-gh-bg border border-gh-border rounded px-2.5 py-2 gap-2">
+              <div class="font-mono">
+                <span class="${catCfg.colorClass} font-bold">${label} (1d${atk.die}${modStr})</span>
+                <span class="text-gh-muted">→</span>
+                <span class="text-gh-heading font-semibold">${colorBadge}${atk.openingId}</span>
+                ${rollBadge}
+              </div>
+              ${canApply
+                ? `<button onclick="dispatchAction({ type: 'RESOLVE_ATTACK', attackId: ${atk.id} })" class="px-2.5 py-1 rounded bg-gh-green hover:bg-gh-greenHover text-white font-mono font-semibold text-[11px] transition">Apply ${atk.result} DMG</button>`
+                : `<span class="text-[11px] font-mono text-gh-muted">${atk.applied ? 'Applied' : (atk.rolled ? 'Locked' : 'Unrolled')}</span>`
+              }
+            </div>
+          `;
+        }).join('');
+      }
+
+      // GM Manual Opening HP List
+      document.getElementById('gm-openings-list').innerHTML = gameState.openings.map(op => `
+        <div class="flex items-center justify-between bg-gh-bg border border-gh-border rounded px-2.5 py-1.5">
+          <span class="${op.active ? 'text-gh-greenHover font-bold' : 'text-gh-muted'}">${op.label} (${op.hp})</span>
+          <div class="flex items-center gap-1">
+            <button onclick="dispatchAction({ type: 'ADJUST_HP', openingId: '${op.id}', delta: -1 })" class="px-2 py-0.5 rounded bg-gh-subtle hover:bg-gh-red/40 text-gh-heading">-1</button>
+            <button onclick="dispatchAction({ type: 'ADJUST_HP', openingId: '${op.id}', delta: 1 })" class="px-2 py-0.5 rounded bg-gh-subtle hover:bg-gh-green/40 text-gh-heading">+1</button>
+          </div>
+        </div>
+      `).join('');
+
+      document.getElementById('next-turn-btn').disabled = gameState.phase !== 'GM_RESOLVE';
+
+      // Event Log
+      document.getElementById('event-log').innerHTML = gameState.logs.map(entry => `
+        <div class="leading-relaxed">
+          <span class="text-gh-muted">[${entry.tag}]</span>
+          <span class="${entry.color}">${entry.text}</span>
+        </div>
+      `).join('');
+    }
+
+    function renderAll() {
+      renderChamber();
+      renderUI();
+    }
+
+    // =========================================================================
+    // 8. INITIALIZATION
+    // =========================================================================
+    window.addEventListener('DOMContentLoaded', () => {
+      const params = new URLSearchParams(window.location.search);
+      const roomParam = params.get('room');
+      if (roomParam && roomParam.trim().length === 4) {
+        joinAsPlayer(roomParam.trim().toUpperCase());
+      } else {
+        renderAll();
+      }
+    });
+  </script>
+</body>
+</html>
