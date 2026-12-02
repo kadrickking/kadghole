@@ -514,6 +514,25 @@
               This panel stays until you lock your stats on the Character Sheet.
             </div>
           </div>
+
+          <!-- Session end overlay -->
+          <div id="session-end-overlay" class="hidden absolute inset-3 sm:inset-4 z-30 rounded-lg bg-gh-bg/85 border border-gh-border backdrop-blur-sm flex flex-col overflow-hidden shadow-xl">
+            <div class="px-4 py-3 border-b border-gh-border text-center">
+              <h3 class="text-sm font-bold text-gh-heading font-mono">Glory Hole Summary</h3>
+            </div>
+            <div id="session-end-body" class="flex-1 overflow-y-auto p-4 space-y-3 text-xs font-mono text-gh-text"></div>
+            <div class="px-4 py-3 border-t border-gh-border flex items-center justify-center gap-2">
+              <input id="session-save-box" readonly class="flex-1 max-w-md px-2 py-1.5 rounded bg-gh-card border border-gh-border text-[10px] font-mono text-gh-heading" />
+              <button onclick="copySaveString()" class="px-3 py-1.5 rounded bg-gh-blue text-gh-bg font-mono text-[11px] font-bold">Copy</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Drink Mug strip -->
+        <div class="p-3 border-t border-black bg-gh-bg/80">
+          <div class="text-xs font-mono text-gh-heading mb-2">Drink Mug:</div>
+          <div id="mug-row" class="flex gap-2 items-end"></div>
+          <button onclick="drinkMug()" class="mt-2 px-3 py-1 rounded bg-gh-subtle text-[11px] font-mono">Drink</button>
         </div>
 
         <!-- Queued Movements Tray -->
@@ -553,6 +572,9 @@
             <option value="dungeon">Darkest Desire</option>
           </select>
         </div>
+        <button id="end-session-btn" onclick="dispatchAction({ type: 'END_SESSION' })" class="w-full py-3 px-4 bg-gh-purple hover:bg-gh-purple/80 text-white font-bold text-sm font-mono transition">
+          Submit to weariness, End Session
+        </button>
       </div>
     </section>
 
@@ -571,62 +593,115 @@
           </button>
         </div>
 
-        <!-- STAMINA & FATIGUE Bar -->
-        <div class="stat-tip bg-gh-bg border border-gh-border rounded-lg p-3 space-y-2">
-          <div class="tip">Your endurance. Penetration techniques (Oral / Anal-Vaginal) cost mutual pleasure — when Stamina hits 0 you finish and max Stamina shrinks (Fatigue). Permanent 0 is a loss.</div>
-          <div class="flex items-center justify-between text-xs font-mono">
-            <span class="font-bold text-gh-heading">STAMINA</span>
-            <div class="flex items-center gap-2">
-              <span id="fatigue-badge" class="px-1.5 py-0.5 rounded bg-gh-subtle border border-gh-border text-[11px] text-gh-muted">FATIGUE: 0</span>
-              <span id="stamina-readout" class="font-bold text-gh-greenHover">50 / 50</span>
+        <!-- Character portrait + details -->
+        <div class="bg-gh-bg border border-gh-border rounded-lg p-3">
+          <div class="flex gap-4 items-start">
+            <div class="shrink-0">
+              <div class="text-[11px] font-mono text-gh-muted mb-1">Character Portrait</div>
+              <div id="portrait-box" class="relative rounded border border-gh-border bg-gh-card overflow-hidden" style="width:200px;height:300px;background-image:linear-gradient(rgba(255,255,255,.05) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,.05) 1px, transparent 1px);background-size:20px 20px;">
+                <img id="char-portrait" alt="" class="hidden absolute" style="object-fit:contain;" />
+                <span id="portrait-placeholder" class="absolute inset-0 flex items-center justify-center text-6xl text-gh-muted/30 select-none">?</span>
+              </div>
+              <div id="portrait-arrows" class="flex justify-center gap-1 mt-1">
+                <button onclick="nudgePortrait(0,-10)" class="w-6 h-6 rounded bg-gh-subtle text-xs">↑</button>
+                <button onclick="nudgePortrait(0,10)" class="w-6 h-6 rounded bg-gh-subtle text-xs">↓</button>
+                <button onclick="nudgePortrait(-10,0)" class="w-6 h-6 rounded bg-gh-subtle text-xs">←</button>
+                <button onclick="nudgePortrait(10,0)" class="w-6 h-6 rounded bg-gh-subtle text-xs">→</button>
+                <button onclick="zoomPortrait(1.1)" class="w-6 h-6 rounded bg-gh-subtle text-xs">+</button>
+                <button onclick="zoomPortrait(0.9)" class="w-6 h-6 rounded bg-gh-subtle text-xs">−</button>
+              </div>
+              <div id="portrait-controls" class="flex flex-col gap-1 mt-1.5">
+                <div class="flex gap-1">
+                  <input id="char-portrait-url" type="url" placeholder=".png or .jpg URL" class="flex-1 px-2 py-1 rounded bg-gh-card border border-gh-border text-[10px] font-mono text-gh-heading" />
+                  <button onclick="submitPortrait()" class="px-2 py-1 rounded bg-gh-subtle text-[10px] font-mono text-gh-heading">Submit</button>
+                </div>
+                <label class="flex items-center gap-1 text-[10px] font-mono text-gh-muted cursor-pointer">
+                  <input id="char-portrait-file" type="file" accept=".png,.jpg,.jpeg,image/png,image/jpeg" onchange="uploadPortrait(this)" class="hidden" />
+                  <span class="px-2 py-1 rounded bg-gh-subtle text-gh-heading">Upload PNG/JPG</span>
+                </label>
+              </div>
+              <div id="trait-panel" class="bg-gh-card border border-gh-border rounded p-3 mt-3 w-[200px] stat-tip">
+                <div class="tip">Matching a weakness adds +2 self stamina damage. A perk reduces it by 2. Pick both, or opt out of both.</div>
+                <div class="text-[11px] text-gh-heading font-semibold mb-2">Weakness / Perk</div>
+                <select id="weakness-select" onchange="dispatchAction({ type: 'SET_WEAKNESS', value: this.value })" class="w-full px-1 py-1 rounded bg-gh-bg border border-gh-border text-[11px]">
+                  <option value="">click to select</option><option value="bite">Oral</option><option value="tail">Anal</option><option value="body">Vaginal</option>
+                </select>
+                <select id="perk-select" onchange="dispatchAction({ type: 'SET_PERK', value: this.value })" class="w-full mt-1 px-1 py-1 rounded bg-gh-bg border border-gh-border text-[11px]">
+                  <option value="">click to select</option><option value="bite">Oral</option><option value="tail">Anal</option><option value="body">Vaginal</option>
+                </select>
+                <label class="flex items-center gap-1 mt-1 text-[10px] text-gh-muted"><input id="trait-optout" type="checkbox" onchange="dispatchAction({ type: 'SET_TRAIT_OPTOUT', value: this.checked })" /> Opt out</label>
+              </div>
+              <div class="flex items-center justify-between pt-2 text-xs font-mono">
+                <span class="text-gh-muted">Veteran</span>
+                <select id="veteran-toggle" onchange="dispatchAction({ type: 'SET_VETERAN', value: this.value === 'on' })" class="px-2 py-1 rounded bg-gh-card border border-gh-border text-xs">
+                  <option value="off" selected>OFF</option>
+                  <option value="on">ON</option>
+                </select>
+              </div>
+              <div id="veteran-details" class="hidden space-y-1">
+                <textarea id="save-string" rows="3" placeholder="Paste save string" class="w-full px-2 py-1 rounded bg-gh-card border border-gh-border text-[10px]"></textarea>
+                <button onclick="applySaveString()" class="w-full px-2 py-1 rounded bg-gh-subtle text-[11px]">Submit</button>
+              </div>
             </div>
-          </div>
-          <div class="w-full h-2.5 bg-gh-subtle rounded-full overflow-hidden">
-            <div id="stamina-bar-fill" class="h-full bg-gh-greenHover transition-all duration-300" style="width: 100%"></div>
-          </div>
-        </div>
-
-        <!-- Specialties (7 Points) -->
-        <div class="bg-gh-bg border border-gh-border rounded-lg p-3 space-y-2">
-          <div class="flex items-center justify-between text-xs font-mono">
-            <span class="font-semibold text-gh-heading">Specialties (+1 bonus/per)</span>
-            <span id="spec-points-left" class="text-gh-blue font-bold">7 pts left</span>
-          </div>
-          <div id="specialties-grid" class="grid grid-cols-3 gap-2 text-xs font-mono"></div>
-        </div>
-
-        <!-- Core Stats (3 Points) & Weakness -->
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-          <div class="bg-gh-bg border border-gh-border rounded-lg p-3 space-y-2">
-            <div class="flex items-center justify-between text-xs font-mono">
-              <span class="font-semibold text-gh-heading">Core Stats</span>
-              <span id="core-points-left" class="text-gh-blue font-bold">3 pts left</span>
+            <div class="flex-1 space-y-2 text-xs font-mono min-w-0 overflow-hidden">
+              <div class="stat-tip bg-gh-card border border-gh-border rounded p-2">
+                <div class="tip">Your endurance. Penetration techniques cost mutual pleasure — when Stamina hits 0 you finish and max Stamina shrinks.</div>
+                <div class="flex items-center justify-between text-xs">
+                  <span class="font-bold text-gh-heading">STAMINA</span>
+                  <span id="stamina-readout" class="font-bold text-gh-greenHover">50 / 50</span>
+                </div>
+                <div class="w-full h-2 bg-gh-subtle rounded-full overflow-hidden mt-1">
+                  <div id="stamina-bar-fill" class="h-full bg-gh-greenHover" style="width:100%"></div>
+                </div>
+              </div>
+              <div class="bg-gh-card border border-gh-border rounded p-2 ml-[100px]">
+                <div class="text-[10px] text-gh-muted mb-1">STATUS</div>
+                <div id="status-row" class="flex gap-1"></div>
+              </div>
+              <div id="char-edit-fields" class="space-y-2 max-w-full">
+                <div class="flex items-center gap-2">
+                  <span class="text-gh-muted shrink-0 w-28">Character Name:</span>
+                  <input id="char-name-input" type="text" onchange="dispatchAction({ type: 'SET_CHAR_NAME', value: this.value })" class="flex-1 min-w-0 px-2 py-1 rounded bg-gh-card border border-gh-border text-gh-heading" />
+                </div>
+                <div class="flex items-center gap-2">
+                  <span class="text-gh-muted shrink-0 w-28">Race:</span>
+                  <input id="char-race" onchange="dispatchAction({ type: 'SET_DETAIL', key: 'race', value: this.value })" class="flex-1 min-w-0 px-2 py-1 rounded bg-gh-card border border-gh-border text-gh-heading" />
+                </div>
+                <div class="flex items-center gap-2">
+                  <span class="text-gh-muted shrink-0 w-28">Height:</span>
+                  <input id="char-height" onchange="dispatchAction({ type: 'SET_DETAIL', key: 'height', value: this.value })" class="flex-1 min-w-0 px-2 py-1 rounded bg-gh-card border border-gh-border text-gh-heading" />
+                </div>
+                <div class="flex items-center gap-2">
+                  <span class="text-gh-muted shrink-0 w-28">Weight:</span>
+                  <input id="char-weight" onchange="dispatchAction({ type: 'SET_DETAIL', key: 'weight', value: this.value })" class="flex-1 min-w-0 px-2 py-1 rounded bg-gh-card border border-gh-border text-gh-heading" />
+                </div>
+                <div class="flex items-center gap-2">
+                  <span class="text-gh-muted shrink-0 w-28">Eye Color:</span>
+                  <input id="char-eyes" onchange="dispatchAction({ type: 'SET_DETAIL', key: 'eyes', value: this.value })" class="flex-1 min-w-0 px-2 py-1 rounded bg-gh-card border border-gh-border text-gh-heading" />
+                </div>
+                <div class="flex items-center gap-2">
+                  <span class="text-gh-muted shrink-0 w-28">Hair Color:</span>
+                  <input id="char-hair" onchange="dispatchAction({ type: 'SET_DETAIL', key: 'hair', value: this.value })" class="flex-1 min-w-0 px-2 py-1 rounded bg-gh-card border border-gh-border text-gh-heading" />
+                </div>
+                <div class="flex items-center gap-2">
+                  <span class="text-gh-muted shrink-0 w-28">Breast Size:</span>
+                  <select id="char-bust" onchange="dispatchAction({ type: 'SET_DETAIL', key: 'bust', value: this.value })" class="flex-1 min-w-0 px-2 py-1 rounded bg-gh-card border border-gh-border text-gh-heading">
+                    <option value="">—</option><option>A</option><option>B</option><option>C</option><option>D</option><option>DD</option><option>F+</option>
+                  </select>
+                </div>
+              </div>
+              <div id="char-locked-overview" class="hidden text-center space-y-1"></div>
+              <div class="grid grid-cols-1 gap-2 pt-2">
+                <div class="bg-gh-card border border-gh-border rounded p-3">
+                  <div class="text-[11px] text-gh-heading font-semibold mb-2">Core Stats</div>
+                  <div id="core-stats-list" class="space-y-1.5 text-xs"></div>
+                </div>
+                <div class="bg-gh-card border border-gh-border rounded p-3">
+                  <div class="text-[11px] text-gh-heading font-semibold mb-2">Specialties</div>
+                  <div id="specialties-grid" class="grid grid-cols-3 gap-2 text-xs"></div>
+                </div>
+              </div>
             </div>
-            <div id="core-stats-list" class="space-y-1.5 text-xs font-mono"></div>
-          </div>
-
-          <div id="trait-panel" class="bg-gh-bg border border-gh-border rounded-lg p-3 space-y-2">
-            <div class="stat-tip">
-              <div class="tip">Matching a weakness adds +2 self stamina damage from that technique. A perk reduces it by 2. You must pick a weakness to take a perk. Opt out for neither.</div>
-              <div class="text-xs font-mono font-semibold text-gh-heading">Weakness (+2 self dmg)</div>
-            </div>
-            <select id="weakness-select" onchange="dispatchAction({ type: 'SET_WEAKNESS', value: this.value })" class="w-full px-2.5 py-1.5 rounded bg-gh-card border border-gh-border text-xs font-mono text-gh-heading focus:outline-none focus:border-gh-blue">
-              <option value="">click to select</option>
-              <option value="bite">Oral</option>
-              <option value="tail">Anal</option>
-              <option value="body">Vaginal</option>
-            </select>
-            <div class="text-xs font-mono font-semibold text-gh-heading pt-1">Perk (−2 self dmg)</div>
-            <select id="perk-select" onchange="dispatchAction({ type: 'SET_PERK', value: this.value })" class="w-full px-2.5 py-1.5 rounded bg-gh-card border border-gh-border text-xs font-mono text-gh-heading focus:outline-none focus:border-gh-blue">
-              <option value="">click to select</option>
-              <option value="bite">Oral</option>
-              <option value="tail">Anal</option>
-              <option value="body">Vaginal</option>
-            </select>
-            <label class="flex items-center gap-2 text-[11px] font-mono text-gh-muted pt-1 cursor-pointer select-none">
-              <input id="trait-optout" type="checkbox" class="accent-[#58a6ff]" onchange="dispatchAction({ type: 'SET_TRAIT_OPTOUT', value: this.checked })" />
-              Opt out of weakness & perk
-            </label>
           </div>
         </div>
 
@@ -639,7 +714,7 @@
         <!-- Player-chosen Populate Opening color style (syncs to GM) -->
         <div class="bg-gh-bg border border-gh-border rounded-lg px-3 py-2 space-y-1.5">
           <div class="flex items-center justify-between text-xs font-mono">
-            <span class="font-bold text-gh-heading tracking-wide">OPENING STYLE</span>
+            <span class="font-bold text-gh-heading tracking-wide">COCK COMBINATION</span>
             <span class="text-[10px] text-gh-muted">syncs to GM</span>
           </div>
           <select id="player-palette-select" onchange="dispatchAction({ type: 'SET_PALETTE', mode: this.value })" class="w-full px-2.5 py-1.5 rounded bg-gh-card border border-gh-border text-xs font-mono text-gh-heading focus:outline-none focus:border-gh-blue">
@@ -652,6 +727,14 @@
             <option value="hounds">Knotted 🐕🐕🐕</option>
             <option value="cavalry">Horsecock 🐎🐎🐎</option>
           </select>
+          <label class="flex items-center gap-2 text-[11px] font-mono text-gh-muted pt-1 cursor-pointer select-none">
+            <input id="hyper-toggle" type="checkbox" class="accent-[#58a6ff]" onchange="dispatchAction({ type: 'SET_HYPER', value: this.checked })" />
+            HYPER
+          </label>
+          <label class="flex items-center gap-2 text-[11px] font-mono text-gh-muted cursor-pointer select-none">
+            <input id="gokkun-toggle" type="checkbox" class="accent-[#58a6ff]" onchange="dispatchAction({ type: 'SET_GOKKUN', value: this.checked })" />
+            Gokkun mode
+          </label>
         </div>
       </div>
 
@@ -659,7 +742,7 @@
       <div id="player-control-card" class="bg-gh-card border border-gh-border rounded-xl p-4 space-y-3.5 shadow-lg">
         <div class="flex items-start justify-between gap-2 border-b border-gh-border pb-2.5">
           <div>
-            <h3 class="text-sm font-bold text-gh-heading">Player Technique Loadout</h3>
+            <h3 class="text-sm font-bold text-gh-heading">Player Action Loadout</h3>
             <p class="text-[11px] text-gh-muted mt-0.5">Select category → technique → click hole → Lock In &amp; Roll</p>
           </div>
           <span id="player-turn-indicator" class="px-2 py-0.5 rounded text-[11px] font-mono bg-gh-green/20 text-gh-greenHover border border-gh-green/40 shrink-0">YOUR TURN</span>
@@ -755,6 +838,16 @@
         <div class="space-y-1.5">
           <span class="text-xs font-mono font-semibold text-gh-heading">Manual Opening HP Overrides</span>
           <div id="gm-openings-list" class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs font-mono"></div>
+        </div>
+
+        <!-- XP & Rank Tracking -->
+        <div class="bg-gh-bg border border-gh-border rounded-lg p-3 space-y-2">
+          <div class="flex items-center justify-between text-xs font-mono">
+            <span class="font-semibold text-gh-heading">XP & Ranks</span>
+            <span id="gm-xp-display" class="text-gh-purple font-bold">0 XP</span>
+          </div>
+          <div id="gm-rank-list" class="space-y-1.5 text-xs font-mono"></div>
+          <div id="gm-finish-summary" class="text-[11px] text-gh-muted"></div>
         </div>
 
         <!-- End GM Turn -->
@@ -857,6 +950,26 @@ const ICON_ASS_CUM = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAGQAAABkCAYA
       attacks: [],
       nextAttackId: 1,
       holesDefeated: 0,
+      xp: 0,
+      ranks: { bite: 0, claws: 0, tail: 0 },
+      finishCounts: { bite: 0, claws: 0, tail: 0 },
+      sessionEnded: false,
+      hyper: false,
+      character: {
+        name: '',
+        portrait: '',
+        veteran: false,
+        returning: false,
+        bust: '',
+        height: '',
+        weight: '',
+        race: '',
+        skin: '',
+        eyes: '',
+        baseCore: { stamina: 0, focus: 0 }
+      },
+      subRanks: {},
+      cumLogs: [],
       playerStats: {
         locked: false,
         specialties: { bite: 0, claws: 0, tail: 0 }, // 7 points max
@@ -1084,7 +1197,7 @@ const ICON_ASS_CUM = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAGQAAABkCAYA
     }
 
     function getMaxStamina() {
-      const bonus = (gameState.playerStats.core.stamina || 0) * 10;
+      const bonus = (gameState.playerStats.core.stamina || 0) * 15;
       const fatiguePenalty = (gameState.playerStats.fatigue || 0) * 10;
       return Math.max(10, 50 + bonus - fatiguePenalty);
     }
@@ -1223,6 +1336,21 @@ const ICON_ASS_CUM = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAGQAAABkCAYA
         gameState.playerStats.currentStamina = newMax;
         addLog('FATIGUE', `Stamina depleted! Fatigue increased to ${gameState.playerStats.fatigue}. Max Stamina permanently reduced by 10 (now ${newMax}).`, 'text-gh-red');
       }
+      const name = gameState.character?.name || 'Player';
+      if (!gameState.debuffs) gameState.debuffs = { aroused: 0, horny: 0, addicted: false, cumDrunk: false, arousedTurns: 0 };
+      const d = gameState.debuffs;
+      if (!d.aroused && !d.horny) {
+        const roll = Math.floor(Math.random() * 100) + 1;
+        const dc = [50, 60, 80, 100][Math.min(3, d.arousedFails || 0)];
+        if (roll >= dc || dc === 100) { d.aroused = 1; d.arousedTurns = 0; addLog('STATUS', `${name} is aroused.`, 'text-gh-red'); }
+        else d.arousedFails = (d.arousedFails || 0) + 1;
+      } else if (d.aroused && !d.horny && d.arousedTurns >= 1) {
+        const roll = Math.floor(Math.random() * 100) + 1;
+        const dc = [60, 80, 100][Math.min(2, d.hornyFails || 0)];
+        if (roll >= dc || dc === 100) { d.horny = 1; d.aroused = 0; addLog('STATUS', `${name} is horny.`, 'text-gh-red'); }
+        else d.hornyFails = (d.hornyFails || 0) + 1;
+      }
+      if (d.aroused) d.arousedTurns = (d.arousedTurns || 0) + 1;
     }
 
     // =========================================================================
@@ -1412,6 +1540,321 @@ const ICON_ASS_CUM = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAGQAAABkCAYA
       return DEPLETION_FLAVOR[Math.floor(Math.random() * DEPLETION_FLAVOR.length)];
     }
 
+    const RANK_THRESHOLDS = [0, 100, 300, 600];
+
+    function rollInches(mode, hyper) {
+      const isHorse = mode === 'cavalry';
+      if (hyper) {
+        return isHorse ? (28 + Math.floor(Math.random() * 3)) : (12 + Math.floor(Math.random() * 7));
+      }
+      return isHorse ? (18 + Math.floor(Math.random() * 3)) : (7 + Math.floor(Math.random() * 4));
+    }
+
+    function updateHoleArousal(op) {
+      if (!op.active) return;
+      const wasHorny = !!op.horny;
+      const threshold = 12; // took 3+ HP from 15
+      if (op.hp <= threshold && !op.horny) {
+        op.horny = true;
+        const base = op.baseInches || 8;
+        if (gameState.colorMode === 'cavalry') {
+          op.inches = Math.min(40, base * 2);
+        } else {
+          op.inches = Math.min(12, base + 3);
+        }
+        addLog('STATUS', `${op.label} is now ❤️ HORNY (${op.inches}").`, 'text-gh-red');
+      } else if (op.hp >= 13 && op.horny) {
+        op.horny = false;
+        op.inches = op.baseInches || op.inches;
+        addLog('STATUS', `${op.label} is FLACCID again (${op.inches}").`, 'text-gh-muted');
+      }
+    }
+
+    function initPortraitDrag() {
+      const img = document.getElementById('char-portrait');
+      const box = document.getElementById('portrait-box');
+      if (!img || !box || img._bound) return;
+      img._bound = true;
+      let drag = null;
+      const anchors = ['nw','ne','sw','se'];
+      anchors.forEach(dir => {
+        const a = document.createElement('span');
+        a.className = 'absolute w-2 h-2 bg-gh-blue z-10';
+        a.style.cursor = (dir === 'nw' || dir === 'se') ? 'nwse-resize' : 'nesw-resize';
+        a.dataset.dir = dir;
+        box.appendChild(a);
+      });
+      const placeAnchors = () => {
+        const r = img.getBoundingClientRect();
+        const b = box.getBoundingClientRect();
+        box.querySelectorAll('span[data-dir]').forEach(a => {
+          const d = a.dataset.dir;
+          a.style.left = ((d.includes('w') ? r.left : r.right) - b.left - 4) + 'px';
+          a.style.top = ((d.includes('n') ? r.top : r.bottom) - b.top - 4) + 'px';
+        });
+      };
+      img.addEventListener('mousedown', e => {
+        if (e.target.dataset.dir) return;
+        drag = { type: 'move', x: e.clientX, y: e.clientY, l: img.offsetLeft, t: img.offsetTop };
+      });
+      box.addEventListener('mousedown', e => {
+        if (!e.target.dataset.dir) return;
+        e.stopPropagation();
+        drag = { type: 'resize', dir: e.target.dataset.dir, x: e.clientX, y: e.clientY, w: img.offsetWidth, h: img.offsetHeight, ratio: img.offsetWidth / img.offsetHeight };
+      });
+      window.addEventListener('mousemove', e => {
+        if (!drag) return;
+        if (drag.type === 'move') {
+          img.style.left = (drag.l + e.clientX - drag.x) + 'px';
+          img.style.top = (drag.t + e.clientY - drag.y) + 'px';
+        } else {
+          const dx = e.clientX - drag.x;
+          const nw = Math.max(40, drag.w + (drag.dir.includes('w') ? -dx : dx));
+          const nh = nw / drag.ratio;
+          img.style.width = nw + 'px';
+          img.style.height = nh + 'px';
+        }
+        placeAnchors();
+      });
+      window.addEventListener('mouseup', () => { drag = null; });
+    }
+
+    function submitPortrait() {
+      const url = document.getElementById('char-portrait-url')?.value?.trim() || '';
+      const lower = url.toLowerCase();
+      if (!lower.endsWith('.png') && !lower.endsWith('.jpg') && !lower.endsWith('.jpeg')) {
+        showToast('Portrait must be a .png or .jpg file.');
+        return;
+      }
+      applyPortrait(url);
+    }
+
+    function uploadPortrait(input) {
+      const file = input.files && input.files[0];
+      if (!file) return;
+      const ok = /image\/(png|jpeg)/.test(file.type) || /\.(png|jpe?g)$/i.test(file.name);
+      if (!ok) { showToast('Only PNG or JPG files.'); return; }
+      const reader = new FileReader();
+      reader.onload = () => applyPortrait(reader.result);
+      reader.readAsDataURL(file);
+    }
+
+    function zoomPortrait(factor) {
+      const img = document.getElementById('char-portrait');
+      if (!img || img.classList.contains('hidden')) return;
+      const w = parseFloat(img.style.width) || img.offsetWidth || 100;
+      const h = parseFloat(img.style.height) || img.offsetHeight || 100;
+      img.style.width = (w * factor) + 'px';
+      img.style.height = (h * factor) + 'px';
+    }
+
+    function nudgePortrait(dx, dy) {
+      const img = document.getElementById('char-portrait');
+      if (!img || img.classList.contains('hidden')) return;
+      img.style.left = (parseInt(img.style.left || 0) + dx) + 'px';
+      img.style.top = (parseInt(img.style.top || 0) + dy) + 'px';
+    }
+
+    function applyPortrait(src) {
+      dispatchAction({ type: 'SET_PORTRAIT', value: src });
+      const img = document.getElementById('char-portrait');
+      const box = document.getElementById('portrait-box');
+      const ph = document.getElementById('portrait-placeholder');
+      if (img) {
+        img.src = src;
+        img.classList.remove('hidden');
+        img.onload = () => {
+          const boxH = box ? box.clientHeight : 300;
+          const scale = boxH / img.naturalHeight;
+          img.style.width = (img.naturalWidth * scale) + 'px';
+          img.style.height = boxH + 'px';
+          img.style.left = '0px';
+          img.style.top = '0px';
+          img.style.border = '1px dashed rgba(255,255,255,.3)';
+          img.style.objectFit = 'contain';
+        };
+        img.onerror = () => { img.classList.add('hidden'); if (ph) ph.classList.remove('hidden'); showToast('Could not load portrait.'); };
+      }
+      if (ph) ph.classList.add('hidden');
+    }
+
+    function copySaveString() {
+      const box = document.getElementById('session-save-box');
+      if (!box) return;
+      box.select();
+      navigator.clipboard?.writeText(box.value).then(() => showToast('Save string copied.')).catch(() => {});
+    }
+
+    function buildSaveString() {
+      const payload = {
+        name: gameState.character?.name || '',
+        portrait: gameState.character?.portrait || '',
+        bust: gameState.character?.bust || '',
+        height: gameState.character?.height || '',
+        weight: gameState.character?.weight || '',
+        race: gameState.character?.race || '',
+        skin: gameState.character?.skin || '',
+        eyes: gameState.character?.eyes || '',
+        hair: gameState.character?.hair || '',
+        specialties: gameState.playerStats.specialties,
+        core: gameState.playerStats.core,
+        baseCore: gameState.character?.baseCore || {},
+        weakness: gameState.playerStats.weakness,
+        perk: gameState.playerStats.perk,
+        xp: gameState.xp || 0,
+        ranks: gameState.ranks || {},
+        subRanks: gameState.subRanks || {},
+        pendingRankPoints: gameState.pendingRankPoints || 0,
+        holesDefeated: gameState.holesDefeated || 0,
+        finishCounts: gameState.finishCounts || {}
+      };
+      return btoa(unescape(encodeURIComponent(JSON.stringify(payload))));
+    }
+
+    function applySaveString() {
+      const raw = document.getElementById('save-string')?.value?.trim();
+      if (!raw) return;
+      try {
+        const data = JSON.parse(decodeURIComponent(escape(atob(raw))));
+        if (data.specialties) gameState.playerStats.specialties = data.specialties;
+        if (data.core) {
+          gameState.playerStats.core = data.core;
+          gameState.character.baseCore = { ...data.core };
+        }
+        if (data.weakness !== undefined) gameState.playerStats.weakness = data.weakness;
+        if (data.perk !== undefined) gameState.playerStats.perk = data.perk;
+        if (data.xp !== undefined) gameState.xp = data.xp;
+        if (data.ranks) gameState.ranks = data.ranks;
+        if (data.holesDefeated !== undefined) gameState.holesDefeated = data.holesDefeated;
+        if (data.finishCounts) gameState.finishCounts = data.finishCounts;
+        if (data.name) gameState.character.name = data.name;
+        if (data.portrait) {
+          gameState.character.portrait = data.portrait;
+          applyPortrait(data.portrait);
+        }
+        ['bust','height','weight','race','skin','eyes','hair'].forEach(k => {
+          if (data[k]) gameState.character[k] = data[k];
+        });
+        if (data.baseCore) gameState.character.baseCore = data.baseCore;
+        if (data.pendingRankPoints) gameState.pendingRankPoints = data.pendingRankPoints;
+        if (data.subRanks) gameState.subRanks = data.subRanks;
+        const nameEl = document.getElementById('char-name-input');
+        if (nameEl) nameEl.value = gameState.character.name || '';
+        ['height','weight','eyes','hair','race'].forEach(k => {
+          const el = document.getElementById('char-' + k);
+          if (el) el.value = gameState.character[k] || '';
+        });
+        const bust = document.getElementById('char-bust');
+        if (bust) bust.value = gameState.character.bust || '';
+        gameState.playerStats.locked = false;
+        showToast('Save string applied. Review and lock in.');
+        renderAll();
+      } catch (e) {
+        showToast('Invalid save string.');
+      }
+    }
+
+    function describeTechnique(atk, op) {
+      const name = gameState.character?.name || 'Player';
+      const color = (op && op.color && op.color.label) ? op.color.label.toLowerCase() : 'unknown';
+      const inches = (op && op.inches) ? op.inches : '?';
+      const holeNum = op ? op.label.replace('Hole ', '') : '?';
+      const tech = (atk.subLabel || '').toLowerCase();
+      if (atk.type === 'bite' && tech.includes('deep')) {
+        return `* ${name} took the ${color} cock ${holeNum} deep down her throat. GLK.`;
+      }
+      if (atk.type === 'bite' && tech.includes('tit')) {
+        return `* ${name} pressed the ${color} cock between her tits and worked it.`;
+      }
+      if (atk.type === 'bite') {
+        return `* ${name} took the ${color} cock ${holeNum} into her mouth.`;
+      }
+      if (atk.type === 'claws') {
+        return `* ${name} stroked the ${color} cock ${holeNum} with her hand.`;
+      }
+      if (atk.type === 'tail') {
+        return `* ${name} took the ${color} cock behind her into her ass.`;
+      }
+      return `* ${name} worked the ${color} cock ${holeNum}.`;
+    }
+
+    function getRankForXp(xp) {
+      if (xp >= 600) return 3;
+      if (xp >= 300) return 2;
+      if (xp >= 100) return 1;
+      return 0;
+    }
+
+    function resolveCumshot(atk, op) {
+      const mode = gameState.colorMode || 'standard';
+      let shot;
+      if (mode === 'cavalry') shot = +(13.5 + Math.random() * 2.5).toFixed(1);
+      else if (mode === 'hounds') shot = +(1.5 + Math.random() * 1.5).toFixed(1);
+      else shot = +(1.5 + Math.random() * 0.5).toFixed(1);
+      const rank = (gameState.ranks && gameState.ranks[atk.type]) || 0;
+      const rankBonus = rank >= 3 ? 4 : rank >= 2 ? 2 : rank >= 1 ? 1 : 0;
+      const roll = Math.floor(Math.random() * 20) + 1;
+      const total = roll + rankBonus;
+      const dc = Math.min(18, Math.max(12, Math.round(12 + (shot - 1.5) * 12)));
+      let kept = 0;
+      let wasted = shot;
+      let outcome = 'fail';
+      if (roll === 1) {
+        kept = 0;
+        wasted = shot;
+        outcome = 'crit fail';
+      } else if (total >= dc) {
+        kept = shot;
+        wasted = 0;
+        outcome = total >= 20 ? 'crit success' : 'success';
+      } else {
+        const failBy = Math.max(1, dc - total);
+        const ratio = Math.max(0, 1 - failBy / 20);
+        kept = +(shot * ratio).toFixed(1);
+        wasted = +(shot - kept).toFixed(1);
+        outcome = 'partial';
+      }
+      const kind = atk.type === 'bite' ? 'swallow' : 'creampie';
+      const entry = { tech: atk.subLabel || atk.type, type: atk.type, kind, roll, rankBonus, total, dc, shot, kept, wasted, outcome, hole: op.label };
+      gameState.cumLogs = gameState.cumLogs || [];
+      gameState.cumLogs.push(entry);
+      if (gameState.gokkun && (atk.type === 'bite' || atk.type === 'claws')) {
+        gameState.sessionMugFill = (gameState.sessionMugFill || 0) + (entry.wasted || 0);
+      }
+      gameState.character.cumTaken = (gameState.character.cumTaken || 0) + kept;
+      if (gameState.character.cumTaken >= 10 && !gameState.character.addicted) {
+        const chance = 0.3 + Math.floor((gameState.character.cumTaken - 10) / 5) * 0.1;
+        if (Math.random() < Math.min(0.9, chance)) gameState.character.addicted = true;
+      }
+      if (gameState.character.cumTaken >= 15) {
+        const chance = 0.4 + (gameState.cumLogs.length) * 0.1;
+        if (Math.random() < Math.min(0.9, chance)) {
+          if (!gameState.debuffs) gameState.debuffs = {};
+          gameState.debuffs.cumDrunk = true;
+        }
+      }
+      if (!/tit/i.test(atk.subLabel || '') && Math.random() < 0.2) {
+        if (!gameState.debuffs) gameState.debuffs = {};
+        gameState.debuffs.addicted = true;
+        addLog('STATUS', `${gameState.character?.name || 'Player'} is addicted.`, 'text-gh-red');
+      }
+      const verb = kind === 'swallow' ? 'swallowed' : 'kept inside';
+      addLog('CUM', `${atk.subLabel || atk.type} on ${op.label}: ${shot} fl oz. ${verb} ${kept} fl oz, wasted ${wasted} fl oz (${outcome}, 1d20+${rankBonus}=${total} vs DC ${dc}).`, 'text-[#f778ba]');
+    }
+
+    function awardHoleXp(specialty) {
+      gameState.xp = (gameState.xp || 0) + 20;
+      const key = specialty === 'claws' ? 'claws' : (specialty === 'tail' ? 'tail' : 'bite');
+      gameState.finishCounts[key] = (gameState.finishCounts[key] || 0) + 1;
+      const newRank = getRankForXp(gameState.xp);
+      const oldRank = gameState.ranks[key] || 0;
+      if (newRank > oldRank) {
+        gameState.ranks[key] = newRank;
+        gameState.pendingRankPoints = (gameState.pendingRankPoints || 0) + (newRank - oldRank);
+        addLog('RANK', `${key === 'bite' ? 'Oral' : key === 'tail' ? 'Anal/Vaginal' : 'Handjob'} ranked up to ${newRank}! +${newRank - oldRank} point(s) to allocate after the session.`, 'text-[#d4af37]');
+      }
+    }
+
     function resolveSingleAttack(atk) {
       if (!atk.rolled) {
         const baseRoll = Math.floor(Math.random() * atk.die) + 1;
@@ -1450,6 +1893,22 @@ const ICON_ASS_CUM = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAGQAAABkCAYA
         }
       }
 
+      // Secret multi-technique finish: Handjob I + Handjob II + Titjob on same hole
+      const sameHole = gameState.attacks.filter(a => a.openingId === atk.openingId);
+      const hasHj1 = sameHole.some(a => a.type === 'claws' && a.clawSlot === 0);
+      const hasHj2 = sameHole.some(a => a.type === 'claws' && a.clawSlot === 1);
+      const hasTit = sameHole.some(a => a.type === 'bite' && a.subId === 'roar_shockwave');
+      if (hasHj1 && hasHj2 && hasTit && atk.subId === 'roar_shockwave') {
+        const focusBonus = Math.min(3, gameState.playerStats.core.focus || 0);
+        let chance = 0.5 + focusBonus * 0.05;
+        const titRank = (gameState.subRanks && gameState.subRanks.roar_shockwave) || 0;
+        if (titRank >= 3) chance = Math.max(chance, 0.9);
+        chance = Math.min(0.9, chance);
+        if (Math.random() < chance) {
+          didCrit = true;
+        }
+      }
+
       const op = gameState.openings.find(o => o.id === atk.openingId);
       if (op && op.active) {
         if (didCrit) {
@@ -1465,6 +1924,8 @@ const ICON_ASS_CUM = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAGQAAABkCAYA
           op.failStreak = 0;
           op.timesDepleted = (op.timesDepleted || 0) + 1;
           gameState.holesDefeated = (gameState.holesDefeated || 0) + 1;
+          awardHoleXp(atk.type);
+          resolveCumshot(atk, op);
           op.color = null;
           const burstRoll = Math.floor(Math.random() * 20) + 1;
           addLog('GM APPLY', `${label} applied ${rollBreakdown} (1d${atk.die}${modBonus > 0 ? `+${modBonus}` : ''}) on ${op.label} → CLEARED (0 HP)!`, 'text-gh-red');
@@ -1487,11 +1948,15 @@ const ICON_ASS_CUM = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAGQAAABkCAYA
 
           gameState.openings = createInitialOpenings().map((op, idx) => {
             const isActive = activeSet.has(idx);
+            const inches = isActive ? rollInches(gameState.colorMode, gameState.hyper) : 0;
             return {
               ...op,
               active: isActive,
               hp: isActive ? 15 : 0,
-              color: isActive ? pickRandomColor(gameState.colorMode) : null
+              color: isActive ? pickRandomColor(gameState.colorMode) : null,
+              baseInches: inches,
+              inches: inches,
+              horny: false
             };
           });
           gameState.attacks = [];
@@ -1665,8 +2130,14 @@ const ICON_ASS_CUM = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAGQAAABkCAYA
               addLog('PLAYER', `Rolled ${atk.subLabel || atk.type} → ${atk.result} (1d${atk.die}${modStr}) on ${atk.openingId}.`, 'text-gh-blue');
             }
           });
+          const name = gameState.character?.name || 'Player';
+          const techs = gameState.attacks.map(a => a.subLabel || a.type).join(', ');
+          addLog('LOCK IN', `${name} locked in:\n${techs}`, 'text-gh-orange');
+          gameState.attacks.forEach(atk => {
+            const op = gameState.openings.find(o => o.id === atk.openingId);
+            addLog('ACTION', describeTechnique(atk, op), 'text-[#f778ba]');
+          });
           gameState.phase = 'GM_RESOLVE';
-          addLog('LOCK IN', `Player locked in ${gameState.attacks.length} movement(s) and rolled damage. Passing turn to GM.`, 'text-gh-orange');
           AudioFX.playTone(660, 0.14, 'triangle');
           break;
         }
@@ -1733,6 +2204,11 @@ const ICON_ASS_CUM = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAGQAAABkCAYA
 
           gameState.openings.forEach(op => {
             op.depleted = false;
+            if (op.active && !op.depletedThisTurn) {
+              const was = op.hp;
+              op.hp = Math.min(op.maxHp, op.hp + 1);
+              updateHoleArousal(op);
+            }
             if (!op.active) {
               if (op.depletedThisTurn) {
                 op.depletedThisTurn = false;
@@ -1775,9 +2251,14 @@ const ICON_ASS_CUM = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAGQAAABkCAYA
             recalcQueuedAttackMods();
           } else if (action.pool === 'core') {
             const core = gameState.playerStats.core;
+            const base = gameState.character?.baseCore?.[action.key] || 0;
             const total = core.stamina + core.focus;
-            if (action.delta > 0 && total >= 3) return;
-            if (action.delta < 0 && core[action.key] <= 0) return;
+            const pending = gameState.pendingRankPoints || 0;
+            if (action.delta > 0) {
+              if (total >= 3 && pending <= 0) return;
+              if (total >= 3) gameState.pendingRankPoints = pending - 1;
+            }
+            if (action.delta < 0 && core[action.key] <= base) return;
             core[action.key] += action.delta;
             if (action.key === 'stamina') {
               gameState.playerStats.currentStamina = getMaxStamina();
@@ -1817,6 +2298,65 @@ const ICON_ASS_CUM = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAGQAAABkCAYA
           break;
         }
 
+        case 'SET_CHAR_NAME': {
+          if (gameState.playerStats.locked) return;
+          gameState.character.name = (action.value || '').trim();
+          break;
+        }
+        case 'SET_PORTRAIT': {
+          gameState.character.portrait = action.value || '';
+          break;
+        }
+        case 'SET_VETERAN': {
+          gameState.character.veteran = !!action.value;
+          break;
+        }
+        case 'SET_RETURNING': {
+          gameState.character.returning = !!action.value;
+          break;
+        }
+        case 'SET_DETAIL': {
+          gameState.character[action.key] = action.value || '';
+          break;
+        }
+        case 'SET_HYPER': {
+          gameState.hyper = !!action.value;
+          break;
+        }
+        case 'SET_GOKKUN': {
+          gameState.gokkun = !!action.value;
+          break;
+        }
+        case 'END_SESSION': {
+          gameState.openings.forEach(op => {
+            op.active = false;
+            op.hp = 0;
+            op.color = null;
+          });
+          gameState.sessionEnded = true;
+          const save = buildSaveString();
+          addLog('SESSION', 'Submit to weariness. Session ended. All holes closed.', 'text-gh-purple');
+          addLog('SAVE', `Save string: ${save}`, 'text-gh-blue');
+          break;
+        }
+
+        case 'ADJUST_RANK': {
+          const key = action.key;
+          if (!gameState.ranks[key] && gameState.ranks[key] !== 0) return;
+          const next = Math.max(0, Math.min(3, (gameState.ranks[key] || 0) + (action.delta || 0)));
+          gameState.ranks[key] = next;
+          break;
+        }
+
+        case 'ADJUST_CORE_GM': {
+          const key = action.key;
+          if (key !== 'stamina' && key !== 'focus') return;
+          const next = Math.max(0, (gameState.playerStats.core[key] || 0) + (action.delta || 0));
+          gameState.playerStats.core[key] = next;
+          if (key === 'stamina') gameState.playerStats.currentStamina = getMaxStamina();
+          break;
+        }
+
         case 'TOGGLE_LOCK_STATS': {
           if (!gameState.playerStats.locked) {
             const specs = gameState.playerStats.specialties;
@@ -1831,9 +2371,18 @@ const ICON_ASS_CUM = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAGQAAABkCAYA
               showToast('Spend all 3 Core Stat points before locking.');
               return;
             }
-            const choseTrait = !!gameState.playerStats.traitOptOut || !!gameState.playerStats.weakness;
+            const returning = !!(gameState.character?.name && gameState.character?.portrait);
+            if (!returning) {
+              const required = ['name','race','height','weight','eyes','hair','bust'];
+              const missing = required.filter(k => !gameState.character?.[k]);
+              if (missing.length) {
+                showToast('Fill out all character information before locking.');
+                return;
+              }
+            }
+            const choseTrait = !!gameState.playerStats.traitOptOut || (!!gameState.playerStats.weakness && !!gameState.playerStats.perk);
             if (!choseTrait) {
-              showToast('Pick a weakness (or opt out) before locking.');
+              showToast('Pick a weakness and a perk, or opt out, before locking.');
               return;
             }
           }
@@ -1888,10 +2437,14 @@ const ICON_ASS_CUM = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAGQAAABkCAYA
     }
 
     function handleHoleClick(openingId) {
-      // Clicking a hole that already has an unrolled technique clears it
-      const existing = gameState.attacks.find(a => a.openingId === openingId && !a.rolled);
-      if (existing) {
-        dispatchAction({ type: 'REMOVE_ATTACK', attackId: existing.id });
+      const onHole = gameState.attacks.filter(a => a.openingId === openingId && !a.rolled);
+      const same = onHole.find(a => a.type === appSession.selectedWeapon && (appSession.selectedWeapon !== 'claws' || a.clawSlot === appSession.selectedClawSlot));
+      if (same) {
+        dispatchAction({ type: 'REMOVE_ATTACK', attackId: same.id });
+        return;
+      }
+      if (onHole.length >= 3) {
+        showToast('Only three techniques per hole.');
         return;
       }
       if (!isHoleReachableForSelection(openingId)) {
@@ -1962,19 +2515,21 @@ const ICON_ASS_CUM = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAGQAAABkCAYA
           Knot: '#b08d57',
           Horsecock: '#b08d57'
         };
-        const statusColor = op.active
-          ? (op.color ? (STATUS_TEXT_COLORS[op.color.label] || '#3fb950') : '#3fb950')
-          : '#f85149';
         const hpColor = op.active ? '#f0f6fc' : '#8b949e';
 
         const emoji = (op.active && op.color) ? op.color.emoji : '';
         const statusText = op.active
-          ? (op.color ? op.color.label.toUpperCase() : 'ACTIVE')
+          ? (op.horny ? `❤️ HORNY` : `FLACCID`)
           : 'CLOSED';
+        const inchesText = op.active ? `${op.inches || '?'}"` : '';
+        const statusColor = op.active
+          ? (op.horny ? '#f85149' : '#f0f6fc')
+          : '#f85149';
 
         const assigned = gameState.attacks.filter(a => a.openingId === op.id);
         const spritesMarkup = assigned.map((atk, i) => {
-          const offsetX = isLeft ? (40 + i * 36) : (-40 - i * 36);
+          const step = 48;
+          const offsetX = isLeft ? (50 + i * step) : (-50 - i * step);
           const badgeColor = atk.type === 'bite' ? '#d29922' : (atk.type === 'tail' ? '#a371f7' : '#58a6ff');
           let iconSrc = ICON_HANDS;
           let iconNudge = 0;
@@ -2025,6 +2580,9 @@ const ICON_ASS_CUM = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAGQAAABkCAYA
               pointer-events="none">${emoji ? emoji + ' ' : ''}${op.hp} HP</text>
             <text x="${infoX}" y="${cy + 8}" text-anchor="${infoAnchor}"
               fill="${statusColor}" font-family="JetBrains Mono, monospace" font-size="9"
+              pointer-events="none">${inchesText}</text>
+            <text x="${cx}" y="${cy + 36}" text-anchor="middle"
+              fill="${statusColor}" font-family="JetBrains Mono, monospace" font-size="9"
               pointer-events="none">${statusText}</text>
             ${depleteBadge}
           </g>
@@ -2033,14 +2591,147 @@ const ICON_ASS_CUM = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAGQAAABkCAYA
       }).join('');
     }
 
+    function drinkMug() {
+      if (!gameState.gokkun) { showToast('Gokkun mode is off.'); return; }
+      if (gameState.attacks.length >= getMaxMovements()) { showToast('No movements left.'); return; }
+      const fill = gameState.sessionMugFill || 0;
+      if (fill < 19.2) { showToast('No full mug to drink.'); return; }
+      const drain = Math.floor(Math.random() * 100) + 1;
+      gameState.sessionMugFill = Math.max(0, fill - (fill * drain / 100));
+      gameState.attacks.push({
+        id: gameState.nextAttackId++,
+        type: 'drink',
+        subLabel: 'Drink Mug',
+        openingId: 'MUG',
+        die: 50,
+        mod: 0,
+        rolled: false,
+        result: null
+      });
+      addLog('DRINK', `Drank from a mug (1d100 → ${drain}).`, 'text-gh-purple');
+      if ((gameState.character.cumTaken || 0) + drain > 100) {
+        if (!gameState.debuffs) gameState.debuffs = {};
+        gameState.debuffs.cumDrunk = true;
+      }
+      renderAll();
+    }
+
+    function renderMugs() {
+      const row = document.getElementById('mug-row');
+      if (!row) return;
+      const fill = gameState.gokkun ? (gameState.sessionMugFill || 0) : 0;
+      const states = 8;
+      row.innerHTML = Array.from({ length: 6 }, (_, i) => {
+        const mugFill = Math.max(0, Math.min(19.2, fill - i * 19.2));
+        const level = Math.round((mugFill / 19.2) * (states - 1));
+        return `<div class="w-8 h-10 border border-gh-border rounded-b relative overflow-hidden bg-gh-card">
+          <div class="absolute bottom-0 left-0 right-0 bg-white/80" style="height:${(level / (states - 1)) * 100}%"></div>
+        </div>`;
+      }).join('');
+    }
+
+    function buildSummaryHtml() {
+      const groups = [
+        { label: 'Oral / Titjob', type: 'bite', techs: CATEGORY_CONFIG.bite.subs },
+        { label: 'Handjob', type: 'claws', techs: CATEGORY_CONFIG.claws.subs },
+        { label: 'Anal / Vaginal', type: 'tail', techs: CATEGORY_CONFIG.tail.subs }
+      ];
+      const logs = gameState.cumLogs || [];
+      const techRows = groups.map(g => `
+        <div style="margin-left:1in">
+          <div class="text-gh-heading font-semibold mb-1">${g.label}</div>
+          ${g.techs.map(t => {
+            const count = logs.filter(l => l.tech === t.label).length;
+            const rank = (gameState.subRanks && gameState.subRanks[t.id]) || 0;
+            return `<div style="margin-left:0.5in" class="flex items-center gap-4">
+              <span class="flex-1">${t.label}${rank >= 1 ? ` <span class="text-gh-muted">[Rank ${rank}]</span>` : ''}</span>
+              <span class="text-gh-greenHover w-8 text-right">${count}</span>
+              <span class="text-gh-blue w-16 text-right">+${count * 20} exp</span>
+              ${rank >= 1 ? `<span class="text-[#d4af37] font-bold">Rank up → ${rank}</span>` : ''}
+            </div>`;
+          }).join('')}
+        </div>
+      `).join('');
+      const oralKept = logs.filter(l => l.type === 'bite' && !/tit/i.test(l.tech)).reduce((s, l) => s + (l.kept || 0), 0);
+      const titKept = logs.filter(l => /tit/i.test(l.tech)).reduce((s, l) => s + (l.kept || 0), 0);
+      const penetrationSpill = logs.filter(l => l.type !== 'claws').reduce((s, l) => s + (l.wasted || 0), 0);
+      const faceSplit = 0.3 + Math.random() * 0.4;
+      const onFace = penetrationSpill * faceSplit;
+      const onTits = penetrationSpill - onFace;
+      const analLogs = logs.filter(l => l.type === 'tail' && /anal/i.test(l.tech));
+      const vagLogs = logs.filter(l => l.type === 'tail' && /vag/i.test(l.tech));
+      const analKept = analLogs.reduce((s, l) => s + (l.kept || 0), 0);
+      const vagKept = vagLogs.reduce((s, l) => s + (l.kept || 0), 0);
+      let back = 0, backshots = 0, ass = 0, thighs = 0, legs = 0, feet = 0, ground = 0;
+      [...analLogs, ...vagLogs].forEach(l => {
+        const spill = l.wasted || 0;
+        if (spill <= 0) return;
+        const isAnal = /anal/i.test(l.tech);
+        if (Math.random() < 0.3) {
+          back += spill * 0.7;
+          backshots++;
+          const remain = spill * 0.3;
+          ass += remain * (isAnal ? 0.4 : 0.15);
+          thighs += remain * (isAnal ? 0.15 : 0.4);
+          legs += remain * 0.3;
+          feet += remain * 0.1;
+        } else {
+          const aPct = isAnal ? 0.2 + Math.random() * 0.2 : 0.01 + Math.random() * 0.19;
+          const tPct = isAnal ? 0.01 + Math.random() * 0.19 : 0.2 + Math.random() * 0.2;
+          const lPct = 0.01 + Math.random() * 0.29;
+          const fPct = 0.01 + Math.random() * 0.09;
+          const total = aPct + tPct + lPct + fPct;
+          ass += spill * (aPct / total);
+          thighs += spill * (tPct / total);
+          legs += spill * (lPct / total);
+          feet += spill * (fPct / total);
+        }
+      });
+      const accounted = back + ass + thighs + legs + feet;
+      const totalSpill = [...analLogs, ...vagLogs].reduce((s, l) => s + (l.wasted || 0), 0);
+      ground = Math.max(0, totalSpill - accounted);
+      const gokkun = !!gameState.gokkun;
+      const mugTotal = (gokkun ? ground : 0) + logs.filter(l => l.type === 'bite' || l.type === 'claws').reduce((s, l) => s + (l.wasted || 0), 0);
+      const mugs = Math.floor(mugTotal / 19.2);
+      return techRows + `
+        <div class="pt-2 border-t border-gh-border" style="margin-left:1in">
+          <div class="text-gh-heading font-semibold mb-1">Total Semen Taken (by hole)</div>
+          <div style="margin-left:0.5in" class="space-y-0.5">
+            <p>Semen swallowed: ${oralKept.toFixed(1)} fl oz</p>
+            <p>Semen drained by tits: ${titKept.toFixed(1)} fl oz</p>
+            <p>Semen taken anally: ${analKept.toFixed(1)} fl oz / ${analLogs.length} creampies</p>
+            <p>Semen taken vaginally: ${vagKept.toFixed(1)} fl oz / ${vagLogs.length} creampies</p>
+            <p>Semen on back: ${back.toFixed(1)} fl oz${backshots ? ` / ${backshots} backshot` : ''}</p>
+            <p>Semen on ass: ${ass.toFixed(1)} fl oz</p>
+            <p>Semen on thighs: ${thighs.toFixed(1)} fl oz</p>
+            <p>Semen on legs: ${legs.toFixed(1)} fl oz</p>
+            <p>Semen on feet: ${feet.toFixed(1)} fl oz</p>
+            <p>Semen wasted on ground: ${ground.toFixed(1)} fl oz</p>
+            <p>Semen caught in a mug: ${mugTotal.toFixed(1)} fl oz / ${mugs} mug</p>
+          </div>
+        </div>
+      `;
+    }
+
+    function allocateRankPoint(stat, delta) {
+      if (!gameState.pendingRankPoints && delta > 0) return;
+      const base = (gameState.character?.baseCore && gameState.character.baseCore[stat]) || 0;
+      const next = (gameState.playerStats.core[stat] || 0) + delta;
+      if (delta < 0 && next < base) return;
+      if (delta > 0 && gameState.pendingRankPoints <= 0) return;
+      gameState.playerStats.core[stat] = next;
+      gameState.pendingRankPoints = (gameState.pendingRankPoints || 0) - delta;
+      if (stat === 'stamina') gameState.playerStats.currentStamina = getMaxStamina();
+      const saveBox = document.getElementById('session-save-box');
+      if (saveBox) saveBox.value = buildSaveString();
+      renderAll();
+    }
+
     function renderUI() {
       const isPlayerTurn = gameState.phase === 'PLAYER_PLAN';
       const activeOpenings = gameState.openings.filter(o => o.active).length;
-
-      // Top telemetry
       document.getElementById('round-display').textContent = gameState.round;
       document.getElementById('active-count-display').textContent = `${activeOpenings} / 6`;
-
       const phaseBadge = document.getElementById('phase-badge');
       if (isPlayerTurn) {
         phaseBadge.textContent = 'PLAYER PLANNING';
@@ -2049,304 +2740,263 @@ const ICON_ASS_CUM = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAGQAAABkCAYA
         phaseBadge.textContent = 'GM RESOLUTION';
         phaseBadge.className = 'ml-1 px-2 py-0.5 rounded bg-gh-orange/20 text-gh-orange border border-gh-orange/40 font-bold';
       }
-
-      // Role / Perspective visibility
-      const soloSwitcher = document.getElementById('solo-switcher');
-      const playerCard = document.getElementById('player-control-card');
-      const gmCard = document.getElementById('gm-control-card');
-
-      // Gray out technique loadout until stats are locked
-      const statsLockedForLoadout = gameState.playerStats.locked;
-      playerCard.classList.toggle('loadout-locked', !statsLockedForLoadout);
-
-      if (appSession.role === 'SOLO') {
-        soloSwitcher.classList.remove('hidden');
-        const isViewingPlayer = appSession.activeView === 'PLAYER';
-        document.getElementById('view-player-btn').className = isViewingPlayer
-          ? 'px-2.5 py-1 rounded-md bg-gh-blue text-gh-bg font-bold transition'
-          : 'px-2.5 py-1 rounded-md text-gh-muted hover:text-gh-heading transition';
-        document.getElementById('view-gm-btn').className = !isViewingPlayer
-          ? 'px-2.5 py-1 rounded-md bg-gh-purple text-gh-bg font-bold transition'
-          : 'px-2.5 py-1 rounded-md text-gh-muted hover:text-gh-heading transition';
-        playerCard.classList.toggle('hidden', !isViewingPlayer);
-        gmCard.classList.toggle('hidden', isViewingPlayer);
-      } else {
-        soloSwitcher.classList.add('hidden');
-        playerCard.classList.toggle('hidden', appSession.role !== 'PLAYER');
-        gmCard.classList.toggle('hidden', appSession.role !== 'GM');
-      }
-
-      // Attack Slot Counters & Highlights
-      const biteUsed = gameState.attacks.some(a => a.type === 'bite');
-      const claws0Used = gameState.attacks.some(a => a.type === 'claws' && a.clawSlot === 0);
-      const claws1Used = gameState.attacks.some(a => a.type === 'claws' && a.clawSlot === 1);
-      const tailUsed = gameState.attacks.some(a => a.type === 'tail');
-
-      document.getElementById('count-bite').textContent = biteUsed ? '0/1' : '1/1';
-      document.getElementById('count-claws-0').textContent = claws0Used ? '0/1' : '1/1';
-      document.getElementById('count-claws-1').textContent = claws1Used ? '0/1' : '1/1';
-      document.getElementById('count-tail').textContent = tailUsed ? '0/1' : '1/1';
-
-      const biteSub = CATEGORY_CONFIG.bite.subs.find(s => s.id === appSession.selectedSubs.bite);
-      const claws0Sub = CATEGORY_CONFIG.claws.subs.find(s => s.id === appSession.selectedSubs.claws0);
-      const claws1Sub = CATEGORY_CONFIG.claws.subs.find(s => s.id === appSession.selectedSubs.claws1);
-      const tailSub = CATEGORY_CONFIG.tail.subs.find(s => s.id === appSession.selectedSubs.tail);
-
-      document.getElementById('sublabel-bite').textContent = `${biteSub.label} (1d${biteSub.die})`;
-      document.getElementById('sublabel-claws-0').textContent = `${claws0Sub.label} (1d${claws0Sub.die})`;
-      document.getElementById('sublabel-claws-1').textContent = `${claws1Sub.label} (1d${claws1Sub.die})`;
-      document.getElementById('sublabel-tail').textContent = `${tailSub.label} (1d${tailSub.die})`;
-
-      const slotButtons = [
-        { id: 'weapon-btn-bite', weapon: 'bite', clawSlot: 0, active: appSession.selectedWeapon === 'bite', used: biteUsed },
-        { id: 'weapon-btn-claws-0', weapon: 'claws', clawSlot: 0, active: appSession.selectedWeapon === 'claws' && appSession.selectedClawSlot === 0, used: claws0Used },
-        { id: 'weapon-btn-claws-1', weapon: 'claws', clawSlot: 1, active: appSession.selectedWeapon === 'claws' && appSession.selectedClawSlot === 1, used: claws1Used },
-        { id: 'weapon-btn-tail', weapon: 'tail', clawSlot: 0, active: appSession.selectedWeapon === 'tail', used: tailUsed }
-      ];
-      slotButtons.forEach(btn => {
-        const el = document.getElementById(btn.id);
-        const noOpenings = gameState.openings.every(o => !o.active);
-        const allowed = !noOpenings && canAssignWeapon(btn.weapon, btn.clawSlot);
-        let stateClass;
-        if (noOpenings) {
-          stateClass = 'bg-gh-bg border-gh-border opacity-40 cursor-not-allowed grayscale';
-        } else if (btn.active && allowed) {
-          stateClass = 'bg-gh-subtle border-gh-greenHover ring-2 ring-gh-greenHover/60 shadow-[0_0_12px_rgba(46,160,67,0.45)]';
-        } else if (btn.active && !allowed) {
-          stateClass = 'bg-gh-subtle border-[#4a6a8a] ring-2 ring-[#58a6ff]/40 shadow-[0_0_10px_rgba(88,166,255,0.25)] opacity-70';
-        } else if (allowed) {
-          stateClass = 'bg-gh-bg border-gh-green/50 hover:border-gh-greenHover shadow-[0_0_8px_rgba(46,160,67,0.25)]';
-        } else {
-          stateClass = 'bg-gh-bg border-[#3d5a75] opacity-55 cursor-not-allowed shadow-[0_0_6px_rgba(88,166,255,0.15)]';
+      const sessionOverlay = document.getElementById('session-end-overlay');
+      if (sessionOverlay) {
+        sessionOverlay.classList.toggle('hidden', !gameState.sessionEnded);
+        if (gameState.sessionEnded) {
+          const body = document.getElementById('session-end-body');
+          const saveBox = document.getElementById('session-save-box');
+          if (saveBox) saveBox.value = buildSaveString();
+          if (body) {
+            const pending = gameState.pendingRankPoints || 0;
+            body.innerHTML = buildSummaryHtml() + `
+              <div class="pt-2 border-t border-gh-border text-center">
+                <div class="text-gh-heading font-semibold">XP & Ranks</div>
+                <div>Total XP: ${gameState.xp || 0}</div>
+                <div>Oral Rank ${gameState.ranks?.bite || 0} · Handjob Rank ${gameState.ranks?.claws || 0} · Anal/Vag Rank ${gameState.ranks?.tail || 0}</div>
+              </div>` + (pending > 0 ? `
+              <div class="mt-3 p-3 rounded border border-[#d4af37]/40 bg-gh-bg/75">
+                <div class="text-[#d4af37] font-bold mb-2">Rank-up points: ${pending} to allocate</div>
+                <div class="flex items-center gap-2"><span>STAMINA ${gameState.playerStats.core.stamina}</span>
+                  <button onclick="allocateRankPoint('stamina', 1)" class="w-5 h-5 rounded bg-gh-subtle">+</button>
+                  <button onclick="allocateRankPoint('stamina', -1)" class="w-5 h-5 rounded bg-gh-subtle">-</button></div>
+                <div class="flex items-center gap-2 mt-1"><span>FOCUS ${gameState.playerStats.core.focus}</span>
+                  <button onclick="allocateRankPoint('focus', 1)" class="w-5 h-5 rounded bg-gh-subtle">+</button>
+                  <button onclick="allocateRankPoint('focus', -1)" class="w-5 h-5 rounded bg-gh-subtle">-</button></div>
+              </div>` : '');
+          }
         }
-        el.className = `weapon-card p-2.5 rounded-lg border text-left transition ${stateClass}`;
-        el.disabled = noOpenings;
-      });
-
-      // Sub-technique Radio Options
-      const currentCat = CATEGORY_CONFIG[appSession.selectedWeapon];
-      const subKey = appSession.selectedWeapon === 'claws'
-        ? `claws${appSession.selectedClawSlot}`
-        : appSession.selectedWeapon;
-      const selectedSubId = appSession.selectedSubs[subKey];
-
-      document.getElementById('sub-options-container').innerHTML = currentCat.subs.map(sub => {
-        const checked = sub.id === selectedSubId;
-        return `
-          <label onclick="selectSubOption('${sub.id}')" class="flex items-center justify-between px-2.5 py-1.5 rounded border cursor-pointer text-xs font-mono transition ${
-            checked
-              ? 'bg-gh-card border-gh-blue text-gh-heading'
-              : 'bg-gh-card/40 border-gh-border text-gh-muted hover:text-gh-heading'
-          }">
-            <span class="flex items-center gap-2 truncate">
-              <input type="radio" name="sub-tech" ${checked ? 'checked' : ''} class="accent-[#58a6ff]" />
-              <span class="truncate">${sub.label}</span>
-            </span>
-            <span class="ml-1 text-[11px] font-bold text-gh-blue">1d${sub.die}</span>
-          </label>
-        `;
-      }).join('');
-
-      // Queued Movements Tray (public counter always shows max 3; secret 4th is silent)
-      const totalUsed = gameState.attacks.length;
-      document.getElementById('attack-total-count').textContent = totalUsed;
-      const maxEl = document.getElementById('attack-max-count');
-      if (maxEl) maxEl.textContent = '3';
-
-      const lockInBtn = document.getElementById('lock-in-btn');
-      // Can lock in as long as there is at least 1 assigned movement during player plan
-      lockInBtn.disabled = !isPlayerTurn || totalUsed === 0;
-
-      const clearBtn = document.getElementById('clear-attacks-btn');
-      const anyRolled = gameState.attacks.some(a => a.rolled);
-      clearBtn.classList.toggle('hidden', !(totalUsed > 0 && isPlayerTurn && !anyRolled));
-
-      const summaryEl = document.getElementById('queued-summary-text');
-      const noOpenings = gameState.openings.every(o => !o.active);
-      if (noOpenings && totalUsed === 0) {
-        summaryEl.innerHTML = '<span class="italic tracking-wide">The booth is quiet... No cock in sight.</span>';
-      } else if (totalUsed === 0) {
-        summaryEl.innerHTML = 'None assigned yet. Pick a category &amp; technique, then click a green Opening. <span class="text-gh-muted/80">(Oral &amp; Anal/Vaginal must share a row)</span>';
-      } else {
-        summaryEl.innerHTML = `<div class="mt-1.5 space-y-1.5">${gameState.attacks.map(a => {
-          const modStr = a.mod > 0 ? `+${a.mod}` : '';
-          const diceDisplay = a.rolled
-            ? `<span class="px-2 py-0.5 rounded bg-gh-green/20 text-gh-greenHover border border-gh-green/40 font-mono text-[11px] font-semibold">${a.result} <span class="opacity-70">(1d${a.die}${modStr})</span></span>`
-            : `<span class="px-2 py-0.5 rounded bg-gh-subtle border border-gh-border font-mono text-[11px] font-semibold text-gh-heading">1d${a.die}${modStr}</span>`;
-          const removeBtn = (isPlayerTurn && !a.rolled)
-            ? `<button onclick="dispatchAction({ type: 'REMOVE_ATTACK', attackId: ${a.id} })" class="text-gh-muted hover:text-gh-red font-mono text-xs ml-1.5" title="Remove movement">✕</button>`
-            : '';
-          return `
-            <div class="flex items-center justify-between bg-gh-card border border-gh-border rounded px-2.5 py-1.5">
-              <span class="font-mono text-xs text-gh-heading">${a.subLabel || a.type} → <span class="text-gh-blue">${a.openingId}</span></span>
-              <div class="flex items-center gap-1.5">${diceDisplay}${removeBtn}</div>
-            </div>
-          `;
-        }).join('')}</div>`;
       }
-
-      // Character Sheet: STAMINA, FATIGUE, Specialties, Core Stats & HOLES DEFEATED
-      const maxStam = getMaxStamina();
-      const curStam = gameState.playerStats.currentStamina;
-      const pct = Math.max(0, Math.min(100, (curStam / maxStam) * 100));
-
-      document.getElementById('fatigue-badge').textContent = `FATIGUE: ${gameState.playerStats.fatigue || 0}`;
-      const stamReadout = document.getElementById('stamina-readout');
-      const stamBar = document.getElementById('stamina-bar-fill');
-      stamReadout.textContent = `${curStam} / ${maxStam}`;
-
-      if (pct <= 10) {
-        stamBar.className = 'h-full bg-gh-red transition-all duration-300';
-        stamReadout.className = 'font-bold text-gh-red';
-      } else if (pct <= 50) {
-        stamBar.className = 'h-full bg-gh-orange transition-all duration-300';
-        stamReadout.className = 'font-bold text-gh-orange';
-      } else {
-        stamBar.className = 'h-full bg-gh-greenHover transition-all duration-300';
-        stamReadout.className = 'font-bold text-gh-greenHover';
-      }
-      stamBar.style.width = `${pct}%`;
+      const gmFinish = document.getElementById('gm-finish-summary');
+      if (gmFinish) gmFinish.innerHTML = buildSummaryHtml();
 
       const statsLocked = gameState.playerStats.locked;
-      const lockStatsBtn = document.getElementById('lock-stats-btn');
-      lockStatsBtn.textContent = statsLocked ? '🔒 Stats Locked (Unlock)' : '🔓 Lock In Stats';
-
-      // Rules overlay covers the chamber until stats are locked
-      const rulesOverlay = document.getElementById('rules-overlay');
-      if (rulesOverlay) {
-        rulesOverlay.classList.toggle('hidden', !!statsLocked);
+      const vetToggle = document.getElementById('veteran-toggle');
+      const vetDetails = document.getElementById('veteran-details');
+      if (vetToggle) {
+        vetToggle.value = gameState.character?.veteran ? 'on' : 'off';
+        vetToggle.disabled = !!statsLocked;
       }
+      if (vetDetails) vetDetails.classList.toggle('hidden', !gameState.character?.veteran);
 
+      const rulesOverlay = document.getElementById('rules-overlay');
+      if (rulesOverlay) rulesOverlay.classList.toggle('hidden', !!statsLocked);
+      const lockBtn = document.getElementById('lock-stats-btn');
+      if (lockBtn) lockBtn.textContent = statsLocked ? '🔒 Stats Locked (Unlock)' : '🔓 Lock In Stats';
+      const portraitControls = document.getElementById('portrait-controls');
+      const portraitArrows = document.getElementById('portrait-arrows');
+      const hasPortrait = !!(gameState.character && gameState.character.portrait);
+      if (portraitControls) portraitControls.classList.toggle('hidden', !!statsLocked && hasPortrait);
+      if (portraitArrows) portraitArrows.classList.toggle('hidden', !!statsLocked && hasPortrait);
+      const editFields = document.getElementById('char-edit-fields');
+      const lockedOverview = document.getElementById('char-locked-overview');
+      if (editFields) editFields.classList.toggle('hidden', !!statsLocked);
+      if (lockedOverview) {
+        lockedOverview.classList.toggle('hidden', !statsLocked);
+        if (statsLocked) {
+          const c = gameState.character || {};
+          lockedOverview.innerHTML = `
+            <div class="text-lg font-bold text-gh-heading">${c.name || 'Unnamed'}</div>
+            <div>Race: ${c.race || '—'}</div>
+            <div>Height: ${c.height || '—'}</div>
+            <div>Weight: ${c.weight || '—'}</div>
+            <div>Eye Color: ${c.eyes || '—'}</div>
+            <div>Hair Color: ${c.hair || '—'}</div>
+            <div>Breast Size: ${c.bust || '—'}</div>
+          `;
+        }
+      }
       const specs = gameState.playerStats.specialties;
-      const specUsed = specs.bite + specs.claws + specs.tail;
-      document.getElementById('spec-points-left').textContent = statsLocked ? 'LOCKED' : `${7 - specUsed} pts left`;
-
       const specItems = [
         { key: 'bite', label: 'Oral' },
         { key: 'claws', label: 'Handjob' },
         { key: 'tail', label: 'Anal/Vaginal' }
       ];
-      document.getElementById('specialties-grid').innerHTML = specItems.map(item => `
-        <div class="bg-gh-card border border-gh-border rounded p-2 flex flex-col items-center gap-1">
-          <span class="text-gh-muted text-[11px]">${item.label}</span>
-          <div class="flex items-center gap-2">
-            ${!statsLocked ? `<button onclick="dispatchAction({ type: 'ADJUST_STAT', pool: 'spec', key: '${item.key}', delta: -1 })" class="w-5 h-5 rounded bg-gh-subtle hover:bg-gh-border text-gh-heading">-</button>` : ''}
-            <span class="font-bold text-gh-heading">+${specs[item.key]}</span>
-            ${!statsLocked ? `<button onclick="dispatchAction({ type: 'ADJUST_STAT', pool: 'spec', key: '${item.key}', delta: 1 })" class="w-5 h-5 rounded bg-gh-subtle hover:bg-gh-border text-gh-heading">+</button>` : ''}
-          </div>
-        </div>
-      `).join('');
-
-      const core = gameState.playerStats.core;
-      const coreUsed = core.stamina + core.focus;
-      document.getElementById('core-points-left').textContent = statsLocked ? 'LOCKED' : `${3 - coreUsed} pts left`;
-
-      const coreItems = [
-        { key: 'stamina', label: 'STAMINA', tip: 'Raises your max Stamina (+10 per point). Higher endurance before you finish and take Fatigue.' },
-        { key: 'focus', label: 'FOCUS', tip: '+1 to all techniques per point. Also grants a 5% crit chance per point (max 15%) to finish a hole in one action.' }
-      ];
-      document.getElementById('core-stats-list').innerHTML = coreItems.map(item => `
-        <div class="stat-tip flex items-center justify-between bg-gh-card border border-gh-border rounded px-2 py-1.5">
-          <div class="tip">${item.tip}</div>
-          <span class="text-gh-text">${item.label}</span>
-          <div class="flex items-center gap-2">
-            ${!statsLocked ? `<button onclick="dispatchAction({ type: 'ADJUST_STAT', pool: 'core', key: '${item.key}', delta: -1 })" class="w-5 h-5 rounded bg-gh-subtle hover:bg-gh-border text-gh-heading">-</button>` : ''}
-            <span class="font-bold text-gh-heading">${core[item.key]}</span>
-            ${!statsLocked ? `<button onclick="dispatchAction({ type: 'ADJUST_STAT', pool: 'core', key: '${item.key}', delta: 1 })" class="w-5 h-5 rounded bg-gh-subtle hover:bg-gh-border text-gh-heading">+</button>` : ''}
-          </div>
-        </div>
-      `).join('');
-
-      const weaknessSelect = document.getElementById('weakness-select');
-      const perkSelect = document.getElementById('perk-select');
-      const optout = document.getElementById('trait-optout');
-      const traitPanel = document.getElementById('trait-panel');
-      if (weaknessSelect) {
-        weaknessSelect.value = gameState.playerStats.weakness || '';
-        weaknessSelect.disabled = statsLocked || !!gameState.playerStats.traitOptOut;
-      }
-      if (perkSelect) {
-        perkSelect.value = gameState.playerStats.perk || '';
-        perkSelect.disabled = statsLocked || !!gameState.playerStats.traitOptOut || !gameState.playerStats.weakness;
-      }
-      if (optout) {
-        optout.checked = !!gameState.playerStats.traitOptOut;
-        optout.disabled = statsLocked;
-      }
-      if (traitPanel) {
-        traitPanel.classList.toggle('opacity-50', !!gameState.playerStats.traitOptOut);
-      }
-
-      document.getElementById('holes-defeated-value').textContent = gameState.holesDefeated || 0;
-
-      // Palette selects (player + GM stay in sync)
-      const paletteSelect = document.getElementById('palette-select');
-      if (paletteSelect) paletteSelect.value = gameState.colorMode;
-      const playerPaletteSelect = document.getElementById('player-palette-select');
-      if (playerPaletteSelect) playerPaletteSelect.value = gameState.colorMode;
-
-      const queueList = document.getElementById('gm-attack-queue-list');
-      const resolveAllBtn = document.getElementById('resolve-all-btn');
-      const unappliedAttacks = gameState.attacks.filter(a => atkIsReadyToApply(a));
-
-      if (gameState.attacks.length === 0) {
-        resolveAllBtn.classList.add('hidden');
-        queueList.innerHTML = `<div class="text-gh-muted bg-gh-bg border border-gh-border rounded p-2.5 text-center">Waiting for Player to assign movements and Lock In.</div>`;
-      } else {
-        if (gameState.phase === 'GM_RESOLVE' && unappliedAttacks.length > 0) {
-          resolveAllBtn.classList.remove('hidden');
-          resolveAllBtn.textContent = '⚡ Apply All Rolled Damage';
-        } else {
-          resolveAllBtn.classList.add('hidden');
-        }
-
-        queueList.innerHTML = gameState.attacks.map(atk => {
-          const op = gameState.openings.find(o => o.id === atk.openingId);
-          const colorBadge = op && op.active && op.color ? `${op.color.emoji} ` : '';
-          const canApply = gameState.phase === 'GM_RESOLVE' && atk.rolled && !atk.applied;
-          const catCfg = CATEGORY_CONFIG[atk.type] || CATEGORY_CONFIG.bite;
-          const modStr = atk.mod > 0 ? `+${atk.mod}` : '';
-          const label = atk.subLabel || atk.type.toUpperCase();
-          const rollBadge = atk.rolled
-            ? `<span class="ml-1.5 px-1.5 py-0.5 rounded bg-gh-orange/20 border border-gh-orange/40 text-gh-orange font-bold">ROLLED: ${atk.result}</span>`
-            : `<span class="ml-1.5 px-1.5 py-0.5 rounded bg-gh-subtle text-gh-muted">Awaiting Player Roll</span>`;
-
+      const specGrid = document.getElementById('specialties-grid');
+      if (specGrid) {
+        specGrid.innerHTML = specItems.map(item => {
+          const ranked = (CATEGORY_CONFIG[item.key]?.subs || [])
+            .map(s => ({ ...s, rank: (gameState.subRanks && gameState.subRanks[s.id]) || 0 }))
+            .filter(s => s.rank >= 1);
+          const rankColor = r => r >= 3 ? '#e5e4e2' : r >= 2 ? '#d4af37' : '#c0c0c0';
           return `
-            <div class="flex items-center justify-between bg-gh-bg border border-gh-border rounded px-2.5 py-2 gap-2">
-              <div class="font-mono">
-                <span class="${catCfg.colorClass} font-bold">${label} (1d${atk.die}${modStr})</span>
-                <span class="text-gh-muted">→</span>
-                <span class="text-gh-heading font-semibold">${colorBadge}${atk.openingId}</span>
-                ${rollBadge}
-              </div>
-              ${canApply
-                ? `<button onclick="dispatchAction({ type: 'RESOLVE_ATTACK', attackId: ${atk.id} })" class="px-2.5 py-1 rounded bg-gh-green hover:bg-gh-greenHover text-white font-mono font-semibold text-[11px] transition">Apply ${atk.result} DMG</button>`
-                : `<span class="text-[11px] font-mono text-gh-muted">${atk.applied ? 'Applied' : (atk.rolled ? 'Locked' : 'Unrolled')}</span>`
-              }
+          <div class="bg-gh-bg border border-gh-border rounded p-2.5 flex flex-col items-center gap-1.5 w-full">
+            <span class="text-gh-muted text-[10px] text-center leading-tight">${item.label}</span>
+            <div class="flex items-center justify-center gap-2 w-full">
+              ${!statsLocked ? `<button onclick="dispatchAction({ type: 'ADJUST_STAT', pool: 'spec', key: '${item.key}', delta: -1 })" class="w-6 h-6 rounded bg-gh-subtle hover:bg-gh-border text-gh-heading">-</button>` : ''}
+              <span class="font-bold text-gh-heading min-w-[2ch] text-center">+${specs[item.key]}</span>
+              ${!statsLocked ? `<button onclick="dispatchAction({ type: 'ADJUST_STAT', pool: 'spec', key: '${item.key}', delta: 1 })" class="w-6 h-6 rounded bg-gh-subtle hover:bg-gh-border text-gh-heading">+</button>` : ''}
             </div>
-          `;
+            ${ranked.map(s => `<span class="text-[10px]" style="color:${rankColor(s.rank)}">${s.label} [Rank ${s.rank}]</span>`).join('')}
+          </div>`;
+        }).join('');
+      }
+      const core = gameState.playerStats.core;
+      const coreList = document.getElementById('core-stats-list');
+      if (coreList) {
+        const coreItems = [
+          { key: 'stamina', label: 'STAMINA', tip: 'Raises max Stamina (+10 per point). Higher endurance before you finish and take Fatigue.' },
+          { key: 'focus', label: 'FOCUS', tip: '+1 to all techniques per point. Also grants a 5% crit chance per point (max 15%) to finish a hole in one action.' }
+        ];
+        coreList.innerHTML = coreItems.map(item => `
+          <div class="stat-tip flex items-center justify-between bg-gh-bg border border-gh-border rounded px-3 py-2 w-full">
+            <div class="tip">${item.tip}</div>
+            <span>${item.label}</span>
+            <div class="flex items-center gap-2">
+              ${!statsLocked ? `<button onclick="dispatchAction({ type: 'ADJUST_STAT', pool: 'core', key: '${item.key}', delta: -1 })" class="w-6 h-6 rounded bg-gh-subtle hover:bg-gh-border">-</button>` : ''}
+              <span class="font-bold min-w-[2ch] text-center">${core[item.key]}</span>
+              ${!statsLocked ? `<button onclick="dispatchAction({ type: 'ADJUST_STAT', pool: 'core', key: '${item.key}', delta: 1 })" class="w-6 h-6 rounded bg-gh-subtle hover:bg-gh-border ${gameState.pendingRankPoints > 0 ? 'ring-2 ring-gh-green animate-pulse' : ''}">+</button>` : ''}
+            </div>
+          </div>
+        `).join('');
+      }
+
+      const statusRow = document.getElementById('status-row');
+      if (statusRow) {
+        const d = gameState.debuffs || {};
+        const statuses = [];
+        if (d.horny) statuses.push('horny');
+        else if (d.aroused) statuses.push('aroused');
+        if (d.addicted) statuses.push('addicted');
+        if (d.cumDrunk) statuses.push('cumdrunk');
+        const icons = {
+          aroused: { emoji: '💗', tip: 'AROUSED', flavor: 'All these delicious cocks...', bg: '#f8a5b8' },
+          horny: { emoji: '💓', tip: 'HORNY', flavor: "Don't you dare pull out.", bg: '#c41e3a' },
+          addicted: { emoji: '🤤', tip: 'ADDICTED', flavor: 'MORE COCK! MORE COCK! MORE COCK!', bg: '#3a0a12' },
+          cumdrunk: { emoji: '😵', tip: 'CUM-DRUNK', flavor: "I s'chouldn't have drunk that muc-sh. *HIC!*", bg: '#2a0a10' }
+        };
+        statusRow.innerHTML = statuses.map(s => {
+          const ic = icons[s];
+          return `<div class="relative group w-[50px] h-[50px] rounded border border-gh-border flex items-center justify-center text-xl shrink-0" style="background:${ic.bg}">
+            ${ic.emoji}
+            <div class="hidden group-hover:block absolute left-full ml-2 top-0 z-40 w-40 p-2 rounded bg-gh-card border border-gh-border text-[10px]">
+              <div class="font-bold text-gh-heading">${ic.tip}</div>
+              <div class="text-gh-muted">${ic.flavor}</div>
+            </div>
+          </div>`;
         }).join('');
       }
 
-      // GM Manual Opening HP List
-      document.getElementById('gm-openings-list').innerHTML = gameState.openings.map(op => `
-        <div class="flex items-center justify-between bg-gh-bg border border-gh-border rounded px-2.5 py-1.5">
-          <span class="${op.active ? 'text-gh-greenHover font-bold' : 'text-gh-muted'}">${op.label} (${op.hp})</span>
-          <div class="flex items-center gap-1">
-            <button onclick="dispatchAction({ type: 'ADJUST_HP', openingId: '${op.id}', delta: -1 })" class="px-2 py-0.5 rounded bg-gh-subtle hover:bg-gh-red/40 text-gh-heading">-1</button>
-            <button onclick="dispatchAction({ type: 'ADJUST_HP', openingId: '${op.id}', delta: 1 })" class="px-2 py-0.5 rounded bg-gh-subtle hover:bg-gh-green/40 text-gh-heading">+1</button>
+      const subContainer = document.getElementById('sub-options-container');
+      if (subContainer) {
+        const cat = CATEGORY_CONFIG[appSession.selectedWeapon] || CATEGORY_CONFIG.bite;
+        const key = appSession.selectedWeapon === 'claws' ? `claws${appSession.selectedClawSlot}` : appSession.selectedWeapon;
+        const selected = appSession.selectedSubs[key];
+        subContainer.innerHTML = cat.subs.map(s => `
+          <button onclick="selectSubOption('${s.id}')" class="px-2 py-1.5 rounded border text-left text-[11px] font-mono ${selected === s.id ? 'border-gh-blue bg-gh-blue/10 text-gh-heading' : 'border-gh-border text-gh-muted'}">
+            ${s.label} (1d${s.die})
+          </button>
+        `).join('');
+      }
+
+      const noOpenings = gameState.openings.filter(o => o.active).length === 0;
+      const buttons = [
+        { id: 'weapon-btn-bite', weapon: 'bite', clawSlot: 0 },
+        { id: 'weapon-btn-claws-0', weapon: 'claws', clawSlot: 0 },
+        { id: 'weapon-btn-claws-1', weapon: 'claws', clawSlot: 1 },
+        { id: 'weapon-btn-tail', weapon: 'tail', clawSlot: 0 }
+      ];
+      buttons.forEach(btn => {
+        const el = document.getElementById(btn.id);
+        if (!el) return;
+        const allowed = !noOpenings && canAssignWeapon(btn.weapon, btn.clawSlot);
+        const isSelected = appSession.selectedWeapon === btn.weapon && (btn.weapon !== 'claws' || appSession.selectedClawSlot === btn.clawSlot);
+        el.classList.toggle('border-gh-green', allowed && !isSelected);
+        el.classList.toggle('bg-gh-green/10', allowed && !isSelected);
+        el.classList.toggle('border-gh-blue', isSelected);
+        el.classList.toggle('bg-gh-blue/20', isSelected);
+        el.classList.toggle('border-gh-red', !allowed);
+        el.classList.toggle('opacity-40', !allowed);
+        el.disabled = !allowed && !isSelected;
+      });
+
+      const totalUsed = gameState.attacks.length;
+      const maxMoves = getMaxMovements();
+      const totalEl = document.getElementById('attack-total-count');
+      const maxEl = document.getElementById('attack-max-count');
+      if (totalEl) totalEl.textContent = totalUsed;
+      if (maxEl) maxEl.textContent = maxMoves;
+      const queueText = document.getElementById('queued-summary-text');
+      if (queueText) {
+        queueText.innerHTML = gameState.attacks.length === 0
+          ? 'None assigned yet. Pick a category & technique, then click a green Opening.'
+          : gameState.attacks.map(a => {
+              const op = gameState.openings.find(o => o.id === a.openingId);
+              return `${a.subLabel || a.type} → ${op ? op.label : a.openingId}`;
+            }).join('<br>');
+      }
+      const lockInBtn = document.getElementById('lock-in-btn');
+      if (lockInBtn) {
+        const none = gameState.attacks.length === 0;
+        const full = gameState.attacks.length >= maxMoves;
+        lockInBtn.disabled = none || gameState.phase !== 'PLAYER_PLAN';
+        lockInBtn.classList.toggle('bg-gh-red', none);
+        lockInBtn.classList.toggle('bg-gh-orange', !none && !full);
+        lockInBtn.classList.toggle('bg-gh-green', full);
+      }
+
+      const queueList = document.getElementById('gm-attack-queue-list');
+      const resolveAllBtn = document.getElementById('resolve-all-btn');
+      if (queueList) {
+        const unapplied = gameState.attacks.filter(a => atkIsReadyToApply(a));
+        if (resolveAllBtn) {
+          resolveAllBtn.classList.toggle('hidden', !(gameState.phase === 'GM_RESOLVE' && unapplied.length > 0));
+        }
+        queueList.innerHTML = gameState.attacks.length === 0
+          ? `<div class="text-gh-muted bg-gh-bg border border-gh-border rounded p-2.5 text-center">Waiting for Player to assign movements and Lock In.</div>`
+          : gameState.attacks.map(atk => {
+              const op = gameState.openings.find(o => o.id === atk.openingId);
+              const colorBadge = op && op.active && op.color ? `${op.color.emoji} ` : '';
+              const canApply = gameState.phase === 'GM_RESOLVE' && atk.rolled && !atk.applied;
+              const catCfg = CATEGORY_CONFIG[atk.type] || CATEGORY_CONFIG.bite;
+              const modStr = atk.mod > 0 ? `+${atk.mod}` : '';
+              const label = atk.subLabel || atk.type.toUpperCase();
+              const rollBadge = atk.rolled
+                ? `<span class="ml-1.5 px-1.5 py-0.5 rounded bg-gh-orange/20 border border-gh-orange/40 text-gh-orange font-bold">ROLLED: ${atk.result}</span>`
+                : `<span class="ml-1.5 px-1.5 py-0.5 rounded bg-gh-subtle text-gh-muted">Awaiting Player Roll</span>`;
+              return `
+                <div class="flex items-center justify-between bg-gh-bg border border-gh-border rounded px-2.5 py-2 gap-2">
+                  <div class="font-mono">
+                    <span class="${catCfg.colorClass} font-bold">${label} (1d${atk.die}${modStr})</span>
+                    <span class="text-gh-muted">→</span>
+                    <span class="text-gh-heading font-semibold">${colorBadge}${atk.openingId}</span>
+                    ${rollBadge}
+                  </div>
+                  ${canApply
+                    ? `<button onclick="dispatchAction({ type: 'RESOLVE_ATTACK', attackId: ${atk.id} })" class="px-2.5 py-1 rounded bg-gh-green hover:bg-gh-greenHover text-white font-mono font-semibold text-[11px] transition">Apply ${atk.result} DMG</button>`
+                    : `<span class="text-[11px] font-mono text-gh-muted">${atk.applied ? 'Applied' : (atk.rolled ? 'Locked' : 'Unrolled')}</span>`
+                  }
+                </div>`;
+            }).join('');
+      }
+      const gmOpenings = document.getElementById('gm-openings-list');
+      if (gmOpenings) {
+        gmOpenings.innerHTML = gameState.openings.map(op => `
+          <div class="flex items-center justify-between bg-gh-bg border border-gh-border rounded px-2.5 py-1.5">
+            <span class="${op.active ? 'text-gh-greenHover font-bold' : 'text-gh-muted'}">${op.label} (${op.hp})</span>
+            <div class="flex items-center gap-1">
+              <button onclick="dispatchAction({ type: 'ADJUST_HP', openingId: '${op.id}', delta: -1 })" class="px-2 py-0.5 rounded bg-gh-subtle hover:bg-gh-red/40 text-gh-heading">-1</button>
+              <button onclick="dispatchAction({ type: 'ADJUST_HP', openingId: '${op.id}', delta: 1 })" class="px-2 py-0.5 rounded bg-gh-subtle hover:bg-gh-green/40 text-gh-heading">+1</button>
+            </div>
           </div>
-        </div>
-      `).join('');
+        `).join('');
+      }
+      const nextBtn = document.getElementById('next-turn-btn');
+      if (nextBtn) nextBtn.disabled = gameState.phase !== 'GM_RESOLVE';
 
-      document.getElementById('next-turn-btn').disabled = gameState.phase !== 'GM_RESOLVE';
+      const biteUsed = gameState.attacks.some(a => a.type === 'bite');
+      const claws0Used = gameState.attacks.some(a => a.type === 'claws' && a.clawSlot === 0);
+      const claws1Used = gameState.attacks.some(a => a.type === 'claws' && a.clawSlot === 1);
+      const tailUsed = gameState.attacks.some(a => a.type === 'tail');
+      const setCount = (id, used) => { const el = document.getElementById(id); if (el) el.textContent = used ? '0/1' : '1/1'; };
+      setCount('count-bite', biteUsed);
+      setCount('count-claws-0', claws0Used);
+      setCount('count-claws-1', claws1Used);
+      setCount('count-tail', tailUsed);
 
-      // Event Log
+      renderMugs();
       document.getElementById('event-log').innerHTML = gameState.logs.map(entry => `
-        <div class="leading-relaxed">
-          <span class="text-gh-muted">[${entry.tag}]</span>
-          <span class="${entry.color}">${entry.text}</span>
-        </div>
+        <div class="leading-relaxed"><span class="text-gh-muted">[${entry.tag}]</span> <span class="${entry.color}">${entry.text}</span></div>
       `).join('');
     }
 
