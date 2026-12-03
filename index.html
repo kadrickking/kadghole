@@ -576,8 +576,13 @@
           <span id="hypno-log-hint" class="text-[10px] font-mono text-gh-muted">every 30s · themed by palette</span>
         </div>
         <div class="px-3 py-2 border-t border-gh-border flex items-center justify-between gap-2 bg-gh-bg/60">
-          <span class="text-[11px] font-mono text-gh-muted">Room Theme</span>
-          <select id="theme-select" onchange="setRoomTheme(this.value)" class="px-2 py-1 rounded bg-gh-card border border-gh-border text-[11px] font-mono text-gh-heading focus:outline-none focus:border-gh-blue">
+          <label class="flex items-center gap-2 text-[11px] font-mono text-gh-muted cursor-pointer select-none">
+            <input id="sfx-toggle" type="checkbox" class="accent-[#58a6ff]" onchange="setSfxEnabled(this.checked)" />
+            Sound FX
+          </label>
+          <div class="flex items-center gap-1">
+            <span class="text-[11px] font-mono text-gh-muted">Room Theme</span>
+            <select id="theme-select" onchange="setRoomTheme(this.value)" class="px-2 py-1 rounded bg-gh-card border border-gh-border text-[11px] font-mono text-gh-heading focus:outline-none focus:border-gh-blue">
             <option value="default">Default</option>
             <option value="cyberpunk">Cyberpunk Show</option>
             <option value="space">Space Joy</option>
@@ -1053,6 +1058,7 @@ const ICON_ASS_CUM = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAGQAAABkCAYA
     const AudioFX = {
       ctx: null,
       playTone(freq = 440, duration = 0.08, type = 'sine') {
+        if (!sfxEnabled) return;
         try {
           if (!this.ctx) {
             const AudioCtx = window.AudioContext || window.webkitAudioContext;
@@ -1371,34 +1377,63 @@ const ICON_ASS_CUM = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAGQAAABkCAYA
       });
     }
 
+    let activeAudios = [];
+    let sfxEnabled = false;
+    function setSfxEnabled(on) { sfxEnabled = !!on; }
     function playAudio(src, volume = 1) {
+      if (!sfxEnabled) return;
       try {
+        activeAudios.forEach(a => { try { a.pause(); a.src = ''; } catch(e) {} });
+        activeAudios = [];
         const a = new Audio(src);
         a.volume = Math.max(0, Math.min(1, volume));
-        a.play().catch(() => {});
+        activeAudios.push(a);
+        const p = a.play();
+        if (p && p.catch) p.catch(() => {});
+        a.onended = () => { activeAudios = activeAudios.filter(x => x !== a); };
       } catch (e) {}
     }
 
     const ORGASM_CLIPS = [
+      '564075__ameafterdark__dom-moan-high-bpm-34.wav',
       '564077__ameafterdark__dom-orgasm-high.wav',
       '564079__ameafterdark__dom-orgasm-medium.wav',
       '568020__ameafterdark__dom-moan-intense-bpm-34.wav'
     ];
 
-    function applyStaminaDamage(amount, sourceLabel) {
+    function applyStaminaDamage(amount, sourceLabel, subId) {
       if (amount <= 0) return;
-      gameState.playerStats.currentStamina = Math.max(0, gameState.playerStats.currentStamina - amount);
+      const before = gameState.playerStats.currentStamina;
+      const after = before - amount;
+      const overflow = after < 0 ? Math.abs(after) : 0;
+      gameState.playerStats.currentStamina = Math.max(0, after);
       addLog('STAMINA', `-${amount} Stamina from ${sourceLabel} (${gameState.playerStats.currentStamina}/${getMaxStamina()} left).`, 'text-gh-orange');
+
+      const hasSoftPen = gameState.attacks.some(a => a.subId === 'soft_tail' || a.subId === 'soft_body');
+      const hasHardPen = gameState.attacks.some(a => a.subId === 'heavy_tail' || a.subId === 'heavy_body');
+      const hasOral = gameState.attacks.some(a => a.type === 'bite' && a.subId !== 'roar_shockwave');
+      if (hasHardPen && hasOral) {
+        playAudio('565771__ameafterdark__dom-moan-mouth-closed-extreme.wav');
+      } else if (hasSoftPen && hasOral) {
+        playAudio('564068__ameafterdark__dom-breathing-nose-high-bpm-60.wav');
+      } else if (subId === 'frost_breath') playAudio('849753__ebonywaifu1__swallow.wav', 0.5);
+      else if (subId === 'soft_tail') playAudio('564072__ameafterdark__dom-moan-medium-bpm-60.wav');
+      else if (subId === 'crushing_bite') playAudio('565763__ameafterdark__dom-breathing-nose-medium-bpm-60.wav');
+      else if (subId === 'heavy_tail') playAudio('568021__ameafterdark__dom-moan-intense-bpm-120.wav');
+      else if (subId === 'heavy_body') {
+        for (let i = 0; i < 5; i++) setTimeout(() => playAudio('565780__ameafterdark__dom-moan-biting-back-bpm-120.wav'), i * 1600);
+      } else if (subId === 'soft_body') playAudio('568015__ameafterdark__dom-moan-biting-back-bpm-52.wav');
+      else if (subId === 'venom_spit' || subId === 'flame_burst') playAudio('565767__ameafterdark__dom-kisses.wav');
 
       if (gameState.playerStats.currentStamina <= 10 && gameState.playerStats.currentStamina > 0) {
         addLog('STAMINA', `💭 I don't know how much longer I can take these cocks without cumming...`, 'text-gh-orange');
         playAudio('564075__ameafterdark__dom-moan-high-bpm-34.wav');
       }
 
-      if (gameState.playerStats.currentStamina === 0) {
+      if (gameState.playerStats.currentStamina <= 0) {
         gameState.playerStats.fatigue = (gameState.playerStats.fatigue || 0) + 1;
         const newMax = getMaxStamina();
-        gameState.playerStats.currentStamina = newMax;
+        gameState.playerStats.currentStamina = Math.max(0, newMax - overflow);
         addLog('FATIGUE', `Stamina depleted! Fatigue increased to ${gameState.playerStats.fatigue}. Max Stamina permanently reduced by 10 (now ${newMax}).`, 'text-gh-red');
         addLog('STAMINA', `Oh, YES! I'm cumming! NNNG!`, 'text-[#f778ba]');
         const clip = ORGASM_CLIPS[Math.floor(Math.random() * ORGASM_CLIPS.length)];
@@ -1996,7 +2031,7 @@ const ICON_ASS_CUM = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAGQAAABkCAYA
         }
         recoil = Math.max(0, recoil);
         if (recoil > 0) {
-          applyStaminaDamage(recoil, `${label} recoil`);
+          applyStaminaDamage(recoil, `${label} recoil`, atk.subId);
         }
       }
 
@@ -2335,7 +2370,6 @@ const ICON_ASS_CUM = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAGQAAABkCAYA
           break;
         }
         case 'NEXT_PLAYER_TURN': {
-          if (gameState.phase !== 'GM_RESOLVE') return;
           closeFinishOverlay();
           gameState.round += 1;
           gameState.phase = 'PLAYER_PLAN';
@@ -2625,6 +2659,10 @@ const ICON_ASS_CUM = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAGQAAABkCAYA
         dispatchAction({ type: 'REMOVE_ATTACK', attackId: same.id });
         return;
       }
+      if (onHole.length > 0 && appSession.selectedWeapon === onHole[0].type) {
+        dispatchAction({ type: 'REMOVE_ATTACK', attackId: onHole[0].id });
+        return;
+      }
       if (onHole.length >= 3) {
         showToast('Only three techniques per hole.');
         return;
@@ -2840,7 +2878,18 @@ const ICON_ASS_CUM = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAGQAAABkCAYA
         right.classList.toggle('hidden', !show);
         if (show) { right.style.left = 'calc(50% + 20px)'; right.style.top = 'calc(50% - 60px)'; }
       }
-      try { new Audio('data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA=').play(); } catch (e) {}
+      const d = gameState.debuffs || {};
+      if (d.cumDrunk) {
+        for (let i = 0; i < 5; i++) setTimeout(() => playAudio('565768__ameafterdark__dom-hu.wav'), i * 900);
+      } else if (d.addicted) {
+        playAudio('568018__ameafterdark__dom-moan-mouth-closed-high-bpm-52.wav');
+      } else if (d.horny) {
+        playAudio('563956__ameafterdark__dom-licks.wav');
+      } else if (d.aroused) {
+        playAudio('563949__ameafterdark__dom-breathing-medium-bpm-34.wav');
+      } else {
+        playAudio('563952__ameafterdark__dom-sighs.wav');
+      }
       clearTimeout(gameState._finishTimer);
       gameState._finishTimer = setTimeout(closeFinishOverlay, 15000);
     }
@@ -3415,7 +3464,7 @@ const ICON_ASS_CUM = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAGQAAABkCAYA
       }
 
       const nextBtn = document.getElementById('next-turn-btn');
-      if (nextBtn) nextBtn.disabled = gameState.phase !== 'GM_RESOLVE';
+      if (nextBtn) nextBtn.disabled = false;
 
       const biteUsed = gameState.attacks.some(a => a.type === 'bite');
       const claws0Used = gameState.attacks.some(a => a.type === 'claws' && a.clawSlot === 0);
