@@ -1797,33 +1797,37 @@ const ICON_ASS_CUM = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAGQAAABkCAYA
 
     function buildSaveString() {
       const payload = {
-        name: gameState.character?.name || '',
-        portrait: gameState.character?.portrait || '',
-        bust: gameState.character?.bust || '',
-        height: gameState.character?.height || '',
-        weight: gameState.character?.weight || '',
-        race: gameState.character?.race || '',
-        skin: gameState.character?.skin || '',
-        eyes: gameState.character?.eyes || '',
-        hair: gameState.character?.hair || '',
-        specialties: gameState.playerStats.specialties,
-        core: gameState.playerStats.core,
-        baseCore: gameState.character?.baseCore || {},
-        weakness: gameState.playerStats.weakness,
-        perk: gameState.playerStats.perk,
+        n: gameState.character?.name || '',
+        p: gameState.character?.portrait || '',
+        b: gameState.character?.bust || '',
+        h: gameState.character?.height || '',
+        w: gameState.character?.weight || '',
+        r: gameState.character?.race || '',
+        s: gameState.character?.skin || '',
+        e: gameState.character?.eyes || '',
+        hr: gameState.character?.hair || '',
+        sp: gameState.playerStats.specialties,
+        c: gameState.playerStats.core,
+        bc: gameState.character?.baseCore || {},
+        wk: gameState.playerStats.weakness,
+        pk: gameState.playerStats.perk,
         xp: gameState.xp || 0,
-        ranks: gameState.ranks || {},
-        subRanks: gameState.subRanks || {},
-        pendingRankPoints: gameState.pendingRankPoints || 0,
-        holesDefeated: gameState.holesDefeated || 0,
-        lifetimeCocks: gameState.lifetimeCocks || 0,
-        sessionCocks: gameState.sessionCocks || 0,
-        finishCounts: gameState.finishCounts || {},
-        totalTips: gameState.totalTips || 0,
-        sessionTips: gameState.sessionTips || 0,
-        wallets: gameState.wallets || {},
-        cumLogs: gameState.cumLogs || []
+        rk: gameState.ranks || {},
+        sr: gameState.subRanks || {},
+        pr: gameState.pendingRankPoints || 0,
+        hd: gameState.holesDefeated || 0,
+        lc: gameState.lifetimeCocks || 0,
+        sc: gameState.sessionCocks || 0,
+        fc: gameState.finishCounts || {},
+        tt: gameState.totalTips || 0,
+        st: gameState.sessionTips || 0,
+        wl: gameState.wallets || {},
+        cl: gameState.cumLogs || []
       };
+      Object.keys(payload).forEach(k => {
+        const v = payload[k];
+        if (v === '' || v === 0 || (typeof v === 'object' && v && Object.keys(v).length === 0)) delete payload[k];
+      });
       return btoa(unescape(encodeURIComponent(JSON.stringify(payload))));
     }
 
@@ -1832,32 +1836,36 @@ const ICON_ASS_CUM = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAGQAAABkCAYA
       if (!raw) return;
       try {
         const data = JSON.parse(decodeURIComponent(escape(atob(raw))));
-        if (data.specialties) gameState.playerStats.specialties = data.specialties;
-        if (data.core) {
-          gameState.playerStats.core = data.core;
-          gameState.character.baseCore = { ...data.core };
+        const specs = data.sp || data.specialties;
+        const core = data.c || data.core;
+        if (specs) gameState.playerStats.specialties = specs;
+        if (core) {
+          gameState.playerStats.core = core;
+          gameState.character.baseCore = { ...core };
         }
-        if (data.weakness !== undefined) gameState.playerStats.weakness = data.weakness;
-        if (data.perk !== undefined) gameState.playerStats.perk = data.perk;
+        if (data.wk !== undefined || data.weakness !== undefined) gameState.playerStats.weakness = data.wk || data.weakness || '';
+        if (data.pk !== undefined || data.perk !== undefined) gameState.playerStats.perk = data.pk || data.perk || '';
         if (data.xp !== undefined) gameState.xp = data.xp;
-        if (data.ranks) gameState.ranks = data.ranks;
-        if (data.holesDefeated !== undefined) gameState.holesDefeated = data.holesDefeated;
-        if (data.finishCounts) gameState.finishCounts = data.finishCounts;
-        if (data.lifetimeCocks) gameState.lifetimeCocks = data.lifetimeCocks;
-        if (data.totalTips) gameState.totalTips = data.totalTips;
-        if (data.wallets) gameState.wallets = data.wallets;
-        if (data.cumLogs) gameState.cumLogs = data.cumLogs;
-        if (data.name) gameState.character.name = data.name;
-        if (data.portrait) {
-          gameState.character.portrait = data.portrait;
-          applyPortrait(data.portrait);
+        if (data.rk || data.ranks) gameState.ranks = data.rk || data.ranks;
+        if (data.hd !== undefined || data.holesDefeated !== undefined) gameState.holesDefeated = data.hd || data.holesDefeated || 0;
+        if (data.fc || data.finishCounts) gameState.finishCounts = data.fc || data.finishCounts;
+        if (data.lc || data.lifetimeCocks) gameState.lifetimeCocks = data.lc || data.lifetimeCocks || 0;
+        if (data.tt || data.totalTips) gameState.totalTips = data.tt || data.totalTips || 0;
+        if (data.wl || data.wallets) gameState.wallets = data.wl || data.wallets;
+        if (data.cl || data.cumLogs) gameState.cumLogs = data.cl || data.cumLogs;
+        if (data.n || data.name) gameState.character.name = data.n || data.name || '';
+        if (data.p || data.portrait) {
+          gameState.character.portrait = data.p || data.portrait;
+          applyPortrait(gameState.character.portrait);
         }
-        ['bust','height','weight','race','skin','eyes','hair'].forEach(k => {
-          if (data[k]) gameState.character[k] = data[k];
+        const map = { b:'bust', h:'height', w:'weight', r:'race', s:'skin', e:'eyes', hr:'hair' };
+        Object.entries(map).forEach(([short, long]) => {
+          const v = data[short] || data[long];
+          if (v) gameState.character[long] = v;
         });
-        if (data.baseCore) gameState.character.baseCore = data.baseCore;
-        if (data.pendingRankPoints) gameState.pendingRankPoints = data.pendingRankPoints;
-        if (data.subRanks) gameState.subRanks = data.subRanks;
+        if (data.bc || data.baseCore) gameState.character.baseCore = data.bc || data.baseCore;
+        if (data.pr || data.pendingRankPoints) gameState.pendingRankPoints = data.pr || data.pendingRankPoints || 0;
+        if (data.sr || data.subRanks) gameState.subRanks = data.sr || data.subRanks;
         const nameEl = document.getElementById('char-name-input');
         if (nameEl) nameEl.value = gameState.character.name || '';
         ['height','weight','eyes','hair','race'].forEach(k => {
@@ -1866,6 +1874,10 @@ const ICON_ASS_CUM = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAGQAAABkCAYA
         });
         const bust = document.getElementById('char-bust');
         if (bust) bust.value = gameState.character.bust || '';
+        const weakEl = document.getElementById('weakness-select');
+        if (weakEl) weakEl.value = gameState.playerStats.weakness || '';
+        const perkEl = document.getElementById('perk-select');
+        if (perkEl) perkEl.value = gameState.playerStats.perk || '';
         gameState.character.fromVeteran = true;
         gameState.playerStats.locked = false;
         showToast('Save string applied. Review and lock in.');
@@ -2653,14 +2665,15 @@ const ICON_ASS_CUM = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAGQAAABkCAYA
     }
 
     function handleHoleClick(openingId) {
+      if (gameState.phase !== 'PLAYER_PLAN') return;
       const onHole = gameState.attacks.filter(a => a.openingId === openingId && !a.rolled);
       const same = onHole.find(a => a.type === appSession.selectedWeapon && (appSession.selectedWeapon !== 'claws' || a.clawSlot === appSession.selectedClawSlot));
       if (same) {
         dispatchAction({ type: 'REMOVE_ATTACK', attackId: same.id });
         return;
       }
-      if (onHole.length > 0 && appSession.selectedWeapon === onHole[0].type) {
-        dispatchAction({ type: 'REMOVE_ATTACK', attackId: onHole[0].id });
+      if (onHole.length > 0) {
+        dispatchAction({ type: 'REMOVE_ATTACK', attackId: onHole[onHole.length - 1].id });
         return;
       }
       if (onHole.length >= 3) {
