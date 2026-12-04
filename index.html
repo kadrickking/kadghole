@@ -125,7 +125,10 @@
     .tech-sprite {
       animation: spriteFizzle 0.1s ease-out;
     }
-    @keyframes spriteFizzle {
+    @keyframes cumBlur {
+      0%, 100% { filter: blur(0); }
+      50% { filter: blur(4px); }
+    }
       from { opacity: 0; }
       to { opacity: 1; }
     }
@@ -544,7 +547,7 @@
         <div class="p-3 border-t border-black bg-gh-bg/80">
           <div class="text-xs font-mono text-gh-heading mb-2">Drink Mug:</div>
           <div id="mug-row" class="flex gap-2 items-end"></div>
-          <button onclick="drinkMug()" class="mt-2 px-3 py-1 rounded bg-gh-subtle text-[11px] font-mono">Drink</button>
+          <button id="drink-btn" onclick="drinkMug()" class="mt-2 px-3 py-1 rounded bg-gh-subtle text-[11px] font-mono transition">Drink</button>
         </div>
 
         <!-- Queued Movements Tray -->
@@ -617,6 +620,9 @@
               <div class="text-[11px] font-mono text-gh-muted mb-1">Character Portrait</div>
               <div id="portrait-box" class="relative rounded border border-gh-border bg-gh-card overflow-hidden" style="width:200px;height:300px;background-image:linear-gradient(rgba(255,255,255,.05) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,.05) 1px, transparent 1px);background-size:20px 20px;">
                 <img id="char-portrait" alt="" class="hidden absolute" style="object-fit:contain;" />
+                <div id="force-overlay" class="hidden absolute inset-0 flex items-center justify-center" style="z-index:30;pointer-events:none;">
+                  <div class="w-[200px] h-[200px] rounded-full flex items-center justify-center text-7xl" style="background:#5c1a1a;border:4px solid #f85149;">💪</div>
+                </div>
                 <span id="portrait-placeholder" class="absolute inset-0 flex items-center justify-center text-6xl text-gh-muted/30 select-none">?</span>
               </div>
               <div id="portrait-arrows" class="flex justify-center gap-1 mt-1">
@@ -673,6 +679,7 @@
               </div>
               <div class="bg-gh-card border border-gh-border rounded p-2 ml-[100px]">
                 <div class="text-[10px] text-gh-muted mb-1">STATUS</div>
+                <div id="runny-makeup-slot" class="w-12 h-12"></div>
                 <div id="status-row" class="flex gap-1"></div>
               </div>
               <div id="char-edit-fields" class="space-y-2 max-w-full">
@@ -722,7 +729,7 @@
           </div>
         </div>
 
-        <div id="stats-panel-wrap" class="hidden relative">
+        <div id="stats-panel-wrap" class="relative">
           <div id="stats-panel" class="absolute bottom-full left-0 right-0 mb-1 rounded border border-gh-border bg-gh-bg/80 backdrop-blur-sm p-3 text-[11px] font-mono text-gh-heading overflow-hidden transition-all duration-200" style="max-height:0;opacity:0;">
             <div id="stats-panel-body"></div>
           </div>
@@ -865,26 +872,26 @@
         </div>
 
         <!-- GM-Only Locked Roll Reveal & Apply List -->
-        <div class="space-y-2">
-          <div class="flex items-center justify-between">
-            <span class="text-xs font-mono font-semibold text-gh-heading">Locked Player Rolls (GM Visible)</span>
-            <button id="resolve-all-btn" onclick="dispatchAction({ type: 'RESOLVE_ALL_ATTACKS' })" class="hidden px-2.5 py-1 rounded bg-gh-green hover:bg-gh-greenHover text-white font-mono text-[11px] font-bold transition">
-              ⚡ Apply All Rolled Damage
-            </button>
+        <div class="flex flex-wrap gap-4">
+          <div class="flex-1 min-w-[200px] space-y-2">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-mono font-semibold text-gh-heading">Locked Player Rolls</span>
+              <button id="resolve-all-btn" onclick="dispatchAction({ type: 'RESOLVE_ALL_ATTACKS' })" class="hidden px-2.5 py-1 rounded bg-gh-green hover:bg-gh-greenHover text-white font-mono text-[11px] font-bold transition">
+                ⚡ Apply All
+              </button>
+            </div>
+            <div id="gm-attack-queue-list" class="space-y-1.5 text-xs"></div>
           </div>
-          <div id="gm-attack-queue-list" class="space-y-1.5 text-xs"></div>
-        </div>
-
-        <!-- Manual Opening HP Adjustments -->
-        <div class="space-y-1.5">
-          <span class="text-xs font-mono font-semibold text-gh-heading">Manual Opening HP Overrides</span>
-          <div id="gm-openings-list" class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs font-mono"></div>
+          <div class="flex-1 min-w-[200px] space-y-1.5">
+            <span class="text-xs font-mono font-semibold text-gh-heading">Manual HP Overrides</span>
+            <div id="gm-openings-list" class="grid grid-cols-1 gap-2 text-xs font-mono"></div>
+          </div>
         </div>
 
         <!-- XP & Rank Tracking -->
         <div class="bg-gh-bg border border-gh-border rounded-lg p-3 space-y-2">
           <div class="flex items-center justify-between text-xs font-mono">
-            <span class="font-semibold text-gh-heading">XP & Ranks</span>
+            <span class="font-semibold text-gh-heading">Lifetime Totals and EXP</span>
             <span id="gm-xp-display" class="text-gh-purple font-bold">0 XP</span>
           </div>
           <div id="gm-rank-list" class="space-y-1.5 text-xs font-mono"></div>
@@ -1736,7 +1743,7 @@ const ICON_ASS_CUM = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAGQAAABkCAYA
         showToast('Portrait must be a .png or .jpg file.');
         return;
       }
-      applyPortrait(url);
+      compressPortrait(url, applyPortrait);
     }
 
     function uploadPortrait(input) {
@@ -1745,7 +1752,7 @@ const ICON_ASS_CUM = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAGQAAABkCAYA
       const ok = /image\/(png|jpeg)/.test(file.type) || /\.(png|jpe?g)$/i.test(file.name);
       if (!ok) { showToast('Only PNG or JPG files.'); return; }
       const reader = new FileReader();
-      reader.onload = () => applyPortrait(reader.result);
+      reader.onload = () => compressPortrait(reader.result, applyPortrait);
       reader.readAsDataURL(file);
     }
 
@@ -1795,6 +1802,44 @@ const ICON_ASS_CUM = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAGQAAABkCAYA
       navigator.clipboard?.writeText(box.value).then(() => showToast('Save string copied.')).catch(() => {});
     }
 
+    function compressPortrait(src, cb) {
+      const img = new Image();
+      img.crossOrigin = 'anonymous';
+      img.onload = () => {
+        const max = 300;
+        const scale = Math.min(1, max / Math.max(img.width, img.height));
+        const w = Math.round(img.width * scale);
+        const h = Math.round(img.height * scale);
+        const c = document.createElement('canvas');
+        c.width = w; c.height = h;
+        c.getContext('2d').drawImage(img, 0, 0, w, h);
+        cb(c.toDataURL('image/jpeg', 0.65));
+      };
+      img.onerror = () => cb(src);
+      img.src = src;
+    }
+
+    async function compressString(str) {
+      try {
+        const stream = new Blob([str]).stream().pipeThrough(new CompressionStream('gzip'));
+        const buf = await new Response(stream).arrayBuffer();
+        return 'gz:' + btoa(String.fromCharCode(...new Uint8Array(buf)));
+      } catch (e) { return btoa(unescape(encodeURIComponent(str))); }
+    }
+
+    async function decompressString(raw) {
+      if (raw.startsWith('gz:')) {
+        try {
+          const bin = atob(raw.slice(3));
+          const bytes = new Uint8Array(bin.length);
+          for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+          const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'));
+          return await new Response(stream).text();
+        } catch (e) { return null; }
+      }
+      try { return decodeURIComponent(escape(atob(raw))); } catch (e) { return null; }
+    }
+
     function buildSaveString() {
       const payload = {
         n: gameState.character?.name || '',
@@ -1806,7 +1851,11 @@ const ICON_ASS_CUM = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAGQAAABkCAYA
         s: gameState.character?.skin || '',
         e: gameState.character?.eyes || '',
         hr: gameState.character?.hair || '',
-        sp: gameState.playerStats.specialties,
+        sp: {
+          oral: gameState.playerStats.specialties.bite,
+          handjobs: gameState.playerStats.specialties.claws,
+          ass: gameState.playerStats.specialties.tail
+        },
         c: gameState.playerStats.core,
         bc: gameState.character?.baseCore || {},
         wk: gameState.playerStats.weakness,
@@ -1822,23 +1871,34 @@ const ICON_ASS_CUM = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAGQAAABkCAYA
         tt: gameState.totalTips || 0,
         st: gameState.sessionTips || 0,
         wl: gameState.wallets || {},
-        cl: gameState.cumLogs || []
+        sb: gameState.semenBreakdown || {
+          swallowed: 0, tits: 0, anal: 0, vaginal: 0,
+          back: 0, ass: 0, thighs: 0, legs: 0, feet: 0, ground: 0
+        },
       };
       Object.keys(payload).forEach(k => {
         const v = payload[k];
         if (v === '' || v === 0 || (typeof v === 'object' && v && Object.keys(v).length === 0)) delete payload[k];
       });
-      return btoa(unescape(encodeURIComponent(JSON.stringify(payload))));
+      return compressString(JSON.stringify(payload));
     }
 
-    function applySaveString() {
+    async function applySaveString() {
       const raw = document.getElementById('save-string')?.value?.trim();
       if (!raw) return;
       try {
-        const data = JSON.parse(decodeURIComponent(escape(atob(raw))));
+        const json = await decompressString(raw);
+        if (!json) throw new Error('bad');
+        const data = JSON.parse(json);
         const specs = data.sp || data.specialties;
+        if (specs) {
+          gameState.playerStats.specialties = {
+            bite: specs.oral || specs.bite || 0,
+            claws: specs.handjobs || specs.claws || 0,
+            tail: specs.ass || specs.tail || 0
+          };
+        }
         const core = data.c || data.core;
-        if (specs) gameState.playerStats.specialties = specs;
         if (core) {
           gameState.playerStats.core = core;
           gameState.character.baseCore = { ...core };
@@ -1924,8 +1984,12 @@ const ICON_ASS_CUM = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAGQAAABkCAYA
       if (mode === 'cavalry') shot = +(13.5 + Math.random() * 2.5).toFixed(1);
       else if (mode === 'hounds') shot = +(1.5 + Math.random() * 1.5).toFixed(1);
       else shot = +(1.5 + Math.random() * 0.5).toFixed(1);
+      if (gameState.hyper) {
+        const hyperMult = { standard: 3, prismatic: 3, blacked: 4, bleached: 4, orc: 4, goblin: 4, hounds: 4, cavalry: 3 };
+        shot = +(shot * (hyperMult[mode] || 3)).toFixed(1);
+      }
       const rank = (gameState.ranks && gameState.ranks[atk.type]) || 0;
-      const rankBonus = rank >= 3 ? 4 : rank >= 2 ? 2 : rank >= 1 ? 1 : 0;
+      const rankBonus = rank >= 3 ? 3 : rank >= 2 ? 2 : rank >= 1 ? 1 : 0;
       const roll = Math.floor(Math.random() * 20) + 1;
       const total = roll + rankBonus;
       const dc = Math.min(18, Math.max(12, Math.round(12 + (shot - 1.5) * 12)));
@@ -1954,12 +2018,14 @@ const ICON_ASS_CUM = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAGQAAABkCAYA
       const mugTech = atk.subId === 'fill_mug';
       if (mugTech) {
         gameState.gokkunActive = true;
-        gameState.sessionMugFill = (gameState.sessionMugFill || 0) + shot;
-        addLog('CUM', 'A wet, heavy pulse forces cum out in a long, sticky arc into the mug!', 'text-[#f778ba]');
-        addLog('MUG', `Mug milk filled the mug with ${shot} fl oz.`, 'text-gh-blue');
+        gameState.mugMilkFill = (gameState.mugMilkFill || 0) + shot;
+        addLog('CUM', `A wet, heavy pulse forces cum out in a long, sticky arc into the mug!`, 'text-[#f778ba]');
+        addLog('MUG', `Mug milk filled the mug with <span style="color:#58a6ff;font-family:JetBrains Mono">${shot}</span> fl oz.`, 'text-gh-blue');
         return;
       }
-      if (gameState.gokkun && (atk.type === 'bite' || atk.type === 'claws')) {
+      if (gameState.forcedGokkun && (atk.type === 'bite' || atk.type === 'claws')) {
+        gameState.forcedMugFill = (gameState.forcedMugFill || 0) + (entry.wasted || 0);
+      } else if (gameState.gokkun && (atk.type === 'bite' || atk.type === 'claws')) {
         gameState.sessionMugFill = (gameState.sessionMugFill || 0) + (entry.wasted || 0);
       }
       gameState.character.cumTaken = (gameState.character.cumTaken || 0) + kept;
@@ -1974,13 +2040,21 @@ const ICON_ASS_CUM = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAGQAAABkCAYA
           gameState.debuffs.cumDrunk = true;
         }
       }
-      if (!/tit/i.test(atk.subLabel || '') && Math.random() < 0.2) {
+      if (!gameState.gokkun && !gameState.forcedGokkun && Math.random() < 0.13 && atk.type === 'bite') {
+        const stam = gameState.playerStats.core.stamina || 0;
+        const dur = stam * 5 + Math.floor(Math.random() * 60) + 1 + Math.floor(Math.random() * 60) + 1;
+        gameState.forcedDeepthroat = { hole: op.id, duration: dur, turns: 0, holdUntilDrain: Math.random() < 0.2 };
+        gameState.totalDeepthroatTime = (gameState.totalDeepthroatTime || 0) + dur;
+        gameState.longestDeepthroat = Math.max(gameState.longestDeepthroat || 0, dur);
+        addLog('FORCE', `He grabs you and forces you down on ${op.label} for <span style="color:#d4af37;font-family:JetBrains Mono">${dur}s</span>!`, 'text-gh-red');
+      }
+      if (!gameState.character.addicted && !/tit/i.test(atk.subLabel || '') && Math.random() < 0.2) {
         if (!gameState.debuffs) gameState.debuffs = {};
         gameState.debuffs.addicted = true;
         addLog('STATUS', `${gameState.character?.name || 'Player'} is addicted.`, 'text-gh-red');
       }
       const verb = kind === 'swallow' ? 'swallowed' : 'kept inside';
-      addLog('CUM', `${atk.subLabel || atk.type} on ${op.label}: ${shot} fl oz. ${verb} ${kept} fl oz, wasted ${wasted} fl oz (${outcome}, 1d20+${rankBonus}=${total} vs DC ${dc}).`, 'text-[#f778ba]');
+      addLog('CUM', `${atk.subLabel || atk.type} on ${op.label}: <span style="color:#f778ba;font-family:JetBrains Mono">${shot}</span> fl oz. ${verb} <span style="background:#1a2a1a;color:#3fb950;padding:0 3px;border-radius:2px">${kept}</span> wasted <span style="background:#2a1a1a;color:#f85149;padding:0 3px;border-radius:2px">${wasted}</span> (${outcome}, 1d20+${rankBonus}=${total} vs DC ${dc}).`, 'text-[#f778ba]');
     }
 
     function awardHoleXp(specialty) {
@@ -2083,6 +2157,14 @@ const ICON_ASS_CUM = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAGQAAABkCAYA
           gameState.depletedWalls.add(op.side);
           showFinishOverlay();
           awardHoleXp(atk.type);
+          if (atk.subId === 'frost_breath') {
+            gameState.deepthroatFinishes = (gameState.deepthroatFinishes || 0) + 1;
+            if (gameState.deepthroatFinishes >= 4 && !gameState.debuffs?.runnyMakeup) {
+              if (!gameState.debuffs) gameState.debuffs = {};
+              gameState.debuffs.runnyMakeup = true;
+              addLog('STATUS', 'Your makeup is running.', 'text-gh-red');
+            }
+          }
           const tipRoll = Math.floor(Math.random() * 20) + 1;
           const finished = gameState.holesDefeated || 0;
           const rank = (gameState.ranks && gameState.ranks[atk.type]) || 0;
@@ -2092,7 +2174,7 @@ const ICON_ASS_CUM = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAGQAAABkCAYA
           if (rank >= 3) mult *= 8;
           else if (rank >= 2) mult *= 4;
           else if (rank >= 1) mult *= 2;
-          const tips = tipRoll * mult;
+          const tips = Math.round(tipRoll * mult * (1000 / (1000 + tipRoll * mult)));
           gameState.sessionTips = (gameState.sessionTips || 0) + tips;
           gameState.totalTips = (gameState.totalTips || 0) + tips;
           if (!gameState.wallets) gameState.wallets = {};
@@ -2115,17 +2197,26 @@ const ICON_ASS_CUM = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAGQAAABkCAYA
     function processAuthoritativeAction(action) {
       switch (action.type) {
         case 'ROLL_1D6_OPENINGS': {
-          const count = Math.floor(Math.random() * 6) + 1;
+          let count = Math.floor(Math.random() * 6) + 1;
+          if (gameState.colorMode === 'cavalry') {
+            const weights = [0, 40, 35, 20, 5, 0, 0];
+            const roll = Math.random() * 100;
+            let acc = 0;
+            count = 1;
+            for (let i = 1; i <= 4; i++) { acc += weights[i]; if (roll < acc) { count = i; break; } }
+          }
           const indices = [0, 1, 2, 3, 4, 5].sort(() => Math.random() - 0.5);
           const activeSet = new Set(indices.slice(0, count));
 
           gameState.openings = createInitialOpenings().map((op, idx) => {
             const isActive = activeSet.has(idx);
             const inches = isActive ? rollInches(gameState.colorMode, gameState.hyper) : 0;
+            const hp = isActive ? (gameState.colorMode === 'cavalry' ? 50 : 15) : 0;
             return {
               ...op,
               active: isActive,
-              hp: isActive ? 15 : 0,
+              hp: hp,
+              maxHp: gameState.colorMode === 'cavalry' ? 50 : 15,
               color: isActive ? pickRandomColor(gameState.colorMode) : null,
               baseInches: inches,
               inches: inches,
@@ -2368,9 +2459,6 @@ const ICON_ASS_CUM = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAGQAAABkCAYA
         }
 
         case 'BEGIN_SESSION': {
-          if (gameState.sessionCocks) {
-            gameState.lifetimeCocks = (gameState.lifetimeCocks || 0) + (gameState.sessionCocks || 0);
-          }
           gameState.sessionCocks = 0;
           gameState.holesDefeated = 0;
           gameState.playerStats.currentStamina = getMaxStamina();
@@ -2378,11 +2466,27 @@ const ICON_ASS_CUM = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAGQAAABkCAYA
           gameState.debuffs = {};
           gameState.sessionTips = 0;
           gameState.cumLogs = [];
-          addLog('SESSION', 'Session recording began. Stamina restored, debuffs and fatigue cleared.', 'text-gh-greenHover');
+          gameState.sessionMugFill = 0;
+          gameState.forcedMugFill = 0;
+          gameState.mugMilkFill = 0;
+          gameState.semenBreakdown = { swallowed: 0, tits: 0, anal: 0, vaginal: 0, back: 0, ass: 0, thighs: 0, legs: 0, feet: 0, ground: 0 };
+          addLog('SESSION', 'Session recording began. Stamina restored, debuffs, fatigue, and session counters cleared.', 'text-gh-greenHover');
           break;
         }
         case 'NEXT_PLAYER_TURN': {
           closeFinishOverlay();
+          if (gameState.forcedDeepthroat) {
+            gameState.forcedDeepthroat.turns = (gameState.forcedDeepthroat.turns || 0) + 1;
+            const op = gameState.openings.find(o => o.id === gameState.forcedDeepthroat.hole);
+            if (op && op.active) {
+              applyStaminaDamage(15, 'forced deepthroat');
+              if (!gameState.debuffs) gameState.debuffs = {};
+              gameState.debuffs.runnyMakeup = true;
+              addLog('FORCE', 'He holds you down. Your makeup runs.', 'text-gh-red');
+            } else {
+              gameState.forcedDeepthroat = null;
+            }
+          }
           gameState.round += 1;
           gameState.phase = 'PLAYER_PLAN';
           gameState.attacks = [];
@@ -2408,10 +2512,10 @@ const ICON_ASS_CUM = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAGQAAABkCAYA
               if (op.depletedThisTurn) {
                 op.depletedThisTurn = false;
               } else {
-                const baseChance = 20 + (op.failStreak || 0) * 20;
-                const globalBoost = totalDefeated * 5;
-                const holeBoost = (op.timesDepleted || 0) * 10;
-                const totalChance = Math.min(100, baseChance + globalBoost + holeBoost);
+                const baseChance = gameState.colorMode === 'cavalry' ? 8 : 20;
+                const globalBoost = Math.min(15, totalDefeated * 2);
+                const holeBoost = (op.timesDepleted || 0) * 5;
+                const totalChance = Math.min(gameState.colorMode === 'cavalry' ? 40 : 60, baseChance + (op.failStreak || 0) * 10 + globalBoost + holeBoost);
                 const roll = Math.random() * 100;
 
                 if (roll < totalChance) {
@@ -2664,16 +2768,17 @@ const ICON_ASS_CUM = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAGQAAABkCAYA
       holeRetractTimers.set(el, timer);
     }
 
+    function removeAttackById(id) {
+      if (gameState.phase !== 'PLAYER_PLAN') return;
+      dispatchAction({ type: 'REMOVE_ATTACK', attackId: id });
+    }
+
     function handleHoleClick(openingId) {
       if (gameState.phase !== 'PLAYER_PLAN') return;
       const onHole = gameState.attacks.filter(a => a.openingId === openingId && !a.rolled);
       const same = onHole.find(a => a.type === appSession.selectedWeapon && (appSession.selectedWeapon !== 'claws' || a.clawSlot === appSession.selectedClawSlot));
       if (same) {
         dispatchAction({ type: 'REMOVE_ATTACK', attackId: same.id });
-        return;
-      }
-      if (onHole.length > 0) {
-        dispatchAction({ type: 'REMOVE_ATTACK', attackId: onHole[onHole.length - 1].id });
         return;
       }
       if (onHole.length >= 3) {
@@ -2769,10 +2874,12 @@ const ICON_ASS_CUM = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAGQAAABkCAYA
           if (atk.type === 'tail') { iconSrc = ICON_ASS; iconNudge = 2; }
           else if (atk.type === 'bite') iconSrc = (atk.subId === 'roar_shockwave') ? ICON_TITS : ICON_LIPS;
 
+          const label = atk.type === 'claws' ? (atk.clawSlot === 0 ? 'HJ1' : 'HJ2') : (atk.type === 'bite' ? 'Oral' : 'Anal');
           return `
-            <g class="tech-sprite" transform="translate(${cx + offsetX}, ${cy})" pointer-events="none">
+            <g class="tech-sprite" transform="translate(${cx + offsetX}, ${cy})" onclick="removeAttackById(${atk.id})" style="cursor:pointer;">
               <circle r="22" fill="#161b22" stroke="${badgeColor}" stroke-width="2" />
               <image href="${iconSrc}" x="${-18 + iconNudge}" y="${-18}" width="36" height="36" preserveAspectRatio="xMidYMid meet" />
+              <text y="32" text-anchor="middle" fill="#f0f6fc" font-size="9" font-family="JetBrains Mono, monospace">${label}</text>
             </g>
           `;
         }).join('');
@@ -2825,12 +2932,17 @@ const ICON_ASS_CUM = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAGQAAABkCAYA
     }
 
     function drinkMug() {
-      if (!gameState.gokkun) { showToast('Gokkun mode is off.'); return; }
+      const forced = !!gameState.forcedDeepthroat;
+      if (!gameState.gokkun && !forced) { showToast('Gokkun mode is off.'); return; }
       if (gameState.attacks.length >= getMaxMovements()) { showToast('No movements left.'); return; }
-      const fill = gameState.sessionMugFill || 0;
+      const fill = (gameState.mugMilkFill || 0) + (gameState.forcedMugFill || 0) + (gameState.sessionMugFill || 0);
       if (fill < 19.2) { showToast('No full mug to drink.'); return; }
       const drain = Math.floor(Math.random() * 100) + 1;
-      gameState.sessionMugFill = Math.max(0, fill - (fill * drain / 100));
+      const drainAmt = fill * drain / 100;
+      let left = drainAmt;
+      if (gameState.mugMilkFill) { const take = Math.min(left, gameState.mugMilkFill); gameState.mugMilkFill -= take; left -= take; }
+      if (gameState.forcedMugFill && left > 0) { const take = Math.min(left, gameState.forcedMugFill); gameState.forcedMugFill -= take; left -= take; }
+      if (gameState.sessionMugFill && left > 0) { gameState.sessionMugFill = Math.max(0, gameState.sessionMugFill - left); }
       gameState.attacks.push({
         id: gameState.nextAttackId++,
         type: 'drink',
@@ -2838,10 +2950,10 @@ const ICON_ASS_CUM = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAGQAAABkCAYA
         openingId: 'MUG',
         die: 50,
         mod: 0,
-        rolled: false,
-        result: null
+        rolled: true,
+        result: drain
       });
-      addLog('DRINK', `Drank from a mug (1d100 → ${drain}).`, 'text-gh-purple');
+      addLog('DRINK', `Drank from a mug (1d100 → <span style="color:#a371f7;font-family:JetBrains Mono">${drain}</span>).`, 'text-gh-purple');
       if ((gameState.character.cumTaken || 0) + drain > 100) {
         if (!gameState.debuffs) gameState.debuffs = {};
         gameState.debuffs.cumDrunk = true;
@@ -2852,15 +2964,32 @@ const ICON_ASS_CUM = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAGQAAABkCAYA
     function renderMugs() {
       const row = document.getElementById('mug-row');
       if (!row) return;
-      const fill = (gameState.gokkun || gameState.gokkunActive) ? (gameState.sessionMugFill || 0) : 0;
-      const states = 8;
-      row.innerHTML = Array.from({ length: 6 }, (_, i) => {
+      const fill = (gameState.gokkun || gameState.gokkunActive || gameState.forcedGokkun || gameState.forcedDeepthroat) ? ((gameState.mugMilkFill || 0) + (gameState.forcedMugFill || 0) + (gameState.sessionMugFill || 0)) : 0;
+      const states = 25;
+      row.innerHTML = Array.from({ length: 3 }, (_, i) => {
         const mugFill = Math.max(0, Math.min(19.2, fill - i * 19.2));
-        const level = Math.round((mugFill / 19.2) * (states - 1));
+        const level = Math.round((mugFill / 19.2) * states);
+        const pct = (level / states) * 100;
         return `<div class="w-8 h-10 border border-gh-border rounded-b relative overflow-hidden bg-gh-card">
-          <div class="absolute bottom-0 left-0 right-0 bg-white/80" style="height:${(level / (states - 1)) * 100}%"></div>
+          <div class="absolute bottom-0 left-0 right-0 bg-white/80" style="height:${pct}%"></div>
         </div>`;
       }).join('');
+      const btn = document.getElementById('drink-btn');
+      if (btn) {
+        const full = fill >= 19.2;
+        const forced = !!gameState.forcedDeepthroat;
+        btn.disabled = !full;
+        btn.style.opacity = full ? '1' : '0.4';
+        if (forced && full) {
+          btn.style.boxShadow = '0 0 12px #3fb950';
+          btn.style.animation = 'pulse 1s infinite';
+          btn.classList.add('bg-gh-green');
+        } else {
+          btn.style.boxShadow = '';
+          btn.style.animation = '';
+          btn.classList.remove('bg-gh-green');
+        }
+      }
     }
 
     function showFinishOverlay() {
@@ -3266,6 +3395,14 @@ const ICON_ASS_CUM = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAGQAAABkCAYA
         `).join('');
       }
 
+      const runnySlot = document.getElementById('runny-makeup-slot');
+      if (runnySlot) {
+        const d = gameState.debuffs || {};
+        runnySlot.innerHTML = d.runnyMakeup
+          ? `<img src="runny_makeup.png" class="w-[50px] h-[50px] object-contain" title="Runny makeup" />`
+          : '';
+      }
+
       const statusRow = document.getElementById('status-row');
       if (statusRow) {
         const d = gameState.debuffs || {};
@@ -3350,6 +3487,11 @@ const ICON_ASS_CUM = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAGQAAABkCAYA
       buttons.forEach(btn => {
         const el = document.getElementById(btn.id);
         if (!el) return;
+        if (gameState.forcedDeepthroat) {
+          el.className = 'weapon-card p-2.5 rounded-lg border text-left transition border-gh-red bg-gh-subtle opacity-40';
+          el.disabled = true;
+          return;
+        }
         const mugSelected = appSession.selectedWeapon === 'mug' && isMugMilkAvailable();
         const mugApplied = gameState.attacks.some(a => a.subId === 'fill_mug');
         if (mugSelected || mugApplied) {
@@ -3489,10 +3631,73 @@ const ICON_ASS_CUM = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAGQAAABkCAYA
       setCount('count-claws-1', claws1Used);
       setCount('count-tail', tailUsed);
 
+      const forceOverlay = document.getElementById('force-overlay');
+      if (forceOverlay) forceOverlay.classList.toggle('hidden', !gameState.forcedDeepthroat);
+
       renderMugs();
-      document.getElementById('event-log').innerHTML = gameState.logs.map(entry => `
-        <div class="leading-relaxed"><span class="text-gh-muted">[${entry.tag}]</span> <span class="${entry.color}">${entry.text}</span></div>
-      `).join('');
+      document.getElementById('event-log').innerHTML = gameState.logs.map(entry => {
+        const tag = entry.tag;
+        const d = gameState.debuffs || {};
+        let prefix = `<span class="text-gh-muted">[${tag}]</span>`;
+        let body = `<span class="${entry.color}">${entry.text}</span>`;
+        let wrap = '';
+        if (tag === 'STAMINA') {
+          const stam = gameState.playerStats?.currentStamina || 0;
+          const max = getMaxStamina();
+          const pct = Math.max(0, Math.min(100, (stam / max) * 100));
+          const m = entry.text.match(/-(\d+)/);
+          const amt = m ? m[1] : '';
+          const src = entry.text.replace(/-\d+ Stamina from /, '').replace(/ \(.*\)/, '');
+          const quips = {
+            'Hard Anal': 'that hard anal just punched the air out of her',
+            'Soft Anal': 'the soft anal still left her shaking',
+            'Hard Vaginal': 'that hard vaginal drove her right to the edge',
+            'Soft Vaginal': 'the soft vaginal still left her clenching',
+            'Deepthroat': 'deepthroat made her gag and clench',
+            'Blowjob': 'the blowjob pulled a soft sound out of her',
+            'Titfuck': 'the titfuck left her flushed and panting'
+          };
+          const quip = quips[src] || src + ' takes its toll';
+          wrap = 'style="display:block;"';
+          body = `<div style="background:#2a1212;padding:4px 8px;border-radius:4px;display:inline-block;"><span style="color:#f85149;font-weight:bold">[STAMINA]</span> <span style="display:inline-block;width:60px;height:6px;background:#3d1a1a;border-radius:3px;overflow:hidden;vertical-align:middle;"><span style="display:block;height:100%;width:${pct}%;background:#3fb950;"></span></span> · <span style="font-family:JetBrains Mono">${stam}/${max}</span></div><div style="position:relative;text-align:center;font-family:Georgia,serif;font-style:italic;color:#f0f6fc;margin-top:10px;"><div style="position:absolute;left:0;top:-6px;width:2px;height:6px;background:#f85149;"></div>${quip} — <span style="color:#f85149">-${amt}</span></div>`;
+          prefix = '';
+        } else if (tag === 'CUM') {
+          let blur = '';
+          const d = gameState.debuffs || {};
+          if (d.cumDrunk) blur = 'filter:blur(8px);';
+          else if (d.horny) blur = 'filter:blur(4px);animation:cumBlur 5s ease-in-out infinite;';
+          else if (d.aroused) blur = 'filter:blur(2px);animation:cumBlur 2s ease-in-out infinite;';
+          wrap = `style="margin-left:12px;background:#f0f6fc;color:#0d1117;padding:4px 8px;border-radius:4px;display:inline-block;${blur}"`;
+          prefix = `<span style="color:#8b949e">💦 [CUM]</span>`;
+        } else if (tag === 'MUG') {
+          wrap = 'style="background:radial-gradient(circle at 20% 30%, rgba(255,255,255,.3) 4px, transparent 5px), radial-gradient(circle at 60% 70%, rgba(255,255,255,.25) 3px, transparent 4px), #1a2332;padding:8px;border-radius:6px;display:inline-flex;align-items:center;gap:8px;"';
+          prefix = `<div style="width:100px;height:100px;background:#f0f6fc;border-radius:0 0 12px 12px;position:relative;overflow:hidden;"><div style="position:absolute;bottom:0;left:0;right:0;height:80%;background:#fff;"></div><div style="position:absolute;top:8px;left:50%;transform:translateX(-50%);font-size:32px;">🍺</div></div>`;
+          body = `<div><div style="font-weight:bold;font-size:16px;">BOTTOMS UP!</div><div style="font-weight:bold;font-style:italic;font-size:18px;font-family:Georgia,serif;color:#c9d1d9;">...literally, slut.</div></div>`;
+        } else if (tag === 'ACTION') {
+          prefix = `<span style="color:#f778ba">💋 [ACTION]</span>`;
+        } else if (tag === 'FORCE') {
+          prefix = `<span style="background:#5c1a1a;color:#f85149;padding:1px 4px;border-radius:3px;">💪 [FORCE]</span>`;
+        } else if (tag === 'STATUS') {
+          const icon = d.addicted ? '🤤' : d.horny ? '💓' : d.aroused ? '💗' : d.cumDrunk ? '😵' : d.runnyMakeup ? '👁️' : '💗';
+          prefix = `<span style="margin-right:4px">${icon}</span><span class="text-gh-muted">[STATUS]</span>`;
+        } else if (tag === 'TIPS') {
+          const name = gameState.character?.name || 'Player';
+          const stam = gameState.character?.stamina || 50;
+          const max = gameState.character?.maxStamina || 50;
+          const pct = Math.max(0, Math.min(100, (stam / max) * 100));
+          wrap = 'style="border-left:3px solid #a371f7;padding-left:8px;margin:4px 0;"';
+          body = `<div style="width:80px;height:6px;background:#5c1a1a;border-radius:3px;overflow:hidden;margin-bottom:2px;"><div style="width:${pct}%;height:100%;background:#3fb950;"></div></div><span style="color:#f778ba;font-weight:bold">[${name}]</span> shoved her head down and pushed the cock to jab at her uvula, just focusing on four inches before the hard cock erupts and splatters jizz inside <span style="color:#f778ba;font-weight:bold">${name}</span> mouth! <span class="chip" style="background:#3d2f12;color:#d4af37;padding:0 4px;border-radius:3px;">${entry.text}</span>`;
+        } else if (tag === 'DRINK') {
+          const fill = (gameState.mugMilkFill || 0) + (gameState.forcedMugFill || 0) + (gameState.sessionMugFill || 0);
+          const level = Math.min(25, Math.round((fill / 19.2) * 25));
+          const pct = level * 4;
+          wrap = 'style="margin-left:12px;border-left:3px solid #a371f7;padding-left:8px;"';
+          body = `<span class="${entry.color}">${entry.text}</span> <span style="font-family:JetBrains Mono;color:#a371f7">(${fill.toFixed(1)} fl oz left · ${pct}%)</span><div style="width:60px;height:40px;border:1px solid #484f58;border-radius:0 0 4px 4px;position:relative;overflow:hidden;margin-top:2px;"><div style="position:absolute;bottom:0;left:0;right:0;height:${pct}%;background:rgba(255,255,255,.8);"></div></div>`;
+        } else if (tag === 'RANK') {
+          body = `<span style="color:#d4af37;font-family:JetBrains Mono">${entry.text}</span>`;
+        }
+        return `<div class="leading-relaxed" ${wrap}>${prefix} ${body}</div>`;
+      }).join('');
     }
 
     function renderAll() {
