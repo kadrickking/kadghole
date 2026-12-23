@@ -7,15 +7,17 @@
   <script>
     // Silence Tailwind CDN production warning (single-file, no install required)
     (function() {
+      const block = ['cdn.tailwindcss.com', 'should not be used in production', 'Tailwind CSS'];
       function filter(orig) {
         return function() {
-          const msg = arguments[0] && String(arguments[0]);
-          if (msg && (msg.indexOf('cdn.tailwindcss.com') !== -1 || msg.indexOf('should not be used in production') !== -1)) return;
+          const msg = Array.from(arguments).map(a => String(a)).join(' ');
+          if (block.some(b => msg.indexOf(b) !== -1)) return;
           return orig.apply(console, arguments);
         };
       }
-      console.warn = filter(console.warn);
-      console.error = filter(console.error);
+      ['log','warn','error','info','debug'].forEach(m => {
+        if (console[m]) console[m] = filter(console[m]);
+      });
     })();
   </script>
   <script src="https://cdn.tailwindcss.com"></script>
@@ -122,12 +124,25 @@
       stroke-width: 3.5;
       stroke: #56d364;
     }
-    .tech-sprite {
+    .new-hole-aura {
+      animation: auraPulse 1.4s ease-out 2;
+    }
+    @keyframes auraPulse {
+      0% { opacity: 0.8; r: 22; }
+      100% { opacity: 0; r: 34; }
+    }
+    #finish-holes .hole-line {
+      animation: softGlow 2.4s ease-in-out infinite;
+    }
+    @keyframes softGlow {
+      0%, 100% { text-shadow: 0 0 2px rgba(63,185,80,0.3); }
+      50% { text-shadow: 0 0 6px rgba(63,185,80,0.6); }
+    }
       animation: spriteFizzle 0.1s ease-out;
     }
     @keyframes cumBlur {
       0%, 100% { filter: blur(0); }
-      50% { filter: blur(4px); }
+      50% { filter: blur(1.5px); }
     }
       from { opacity: 0; }
       to { opacity: 1; }
@@ -182,8 +197,35 @@
       color: #8b949e;
       margin-top: 4px;
     }
-    /* Hypno flash overlay over the chamber */
-    #hypno-flash {
+    /* Hypno portrait overlays */
+    #portrait-hypno {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      border-radius: inherit;
+      overflow: hidden;
+      z-index: 5;
+    }
+    .hypno-haze {
+      background: radial-gradient(circle, rgba(180,140,255,0.15), transparent 70%);
+      animation: hazeFade 3s ease-in-out infinite;
+    }
+    .hypno-haze-strong {
+      background: radial-gradient(circle, rgba(180,140,255,0.35), transparent 65%);
+      animation: hazeFade 2s ease-in-out infinite;
+    }
+    .hypno-spiral {
+      background: conic-gradient(from 0deg, transparent, rgba(210,168,255,0.4), transparent, rgba(255,100,180,0.3));
+      animation: spinSpiral 12s linear infinite;
+    }
+    .hypno-spiral-strong {
+      background: conic-gradient(from 0deg, transparent, rgba(255,100,180,0.6), rgba(255,50,50,0.4), transparent);
+      animation: spinSpiral 6s linear infinite;
+    }
+    @keyframes hazeFade {
+      0%, 100% { opacity: 0.3; }
+      50% { opacity: 0.8; }
+    }
       position: absolute;
       left: 0;
       right: 0;
@@ -331,11 +373,14 @@
         <!-- Solo View Perspective Switcher -->
         <div id="solo-switcher" class="flex rounded-lg bg-gh-bg border border-gh-border p-0.5 text-xs font-mono">
           <button id="view-player-btn" onclick="setActiveView('PLAYER')" class="px-2.5 py-1 rounded-md bg-gh-blue text-gh-bg font-bold transition">Player View</button>
-          <button id="view-gm-btn" onclick="setActiveView('GM')" class="px-2.5 py-1 rounded-md text-gh-muted hover:text-gh-heading transition">GM View</button>
+          <button id="gm-panel-btn" onclick="document.getElementById('gm-control-card').classList.toggle('hidden')" class="hidden px-2.5 py-1 rounded-md text-gh-muted hover:text-gh-heading transition text-xs">GM Panel</button>
         </div>
 
         <button onclick="openRoleModal()" class="px-2.5 py-1 rounded-md bg-gh-subtle hover:bg-gh-border border border-gh-border text-xs font-mono text-gh-muted hover:text-gh-heading transition" title="Change network role">
           ⚙ Sync
+        </button>
+        <button id="reconnect-btn" onclick="reconnectSession()" class="hidden px-2.5 py-1 rounded-md bg-gh-orange/20 hover:bg-gh-orange/30 border border-gh-orange text-xs font-mono text-gh-orange transition">
+          Reconnect
         </button>
       </div>
     </div>
@@ -536,7 +581,12 @@
           </div>
           <div id="finish-overlay" class="hidden absolute inset-3 sm:inset-4 rounded-lg bg-black/70 flex flex-col items-center justify-center" style="z-index:50;transition:opacity .2s;">
             <img id="finish-portrait" alt="" class="w-24 h-36 object-contain opacity-0" style="transition:opacity .2s;z-index:1;" />
-            <div id="finish-count" class="mt-2 text-[#d4af37] font-mono text-sm animate-pulse" style="z-index:2;">0</div>
+            <div id="finish-holes" class="mt-2 text-center text-xs font-mono text-[#f0f6fc] max-w-xs" style="z-index:2;"></div>
+            <div id="finish-columns" class="mt-3 grid grid-cols-2 gap-4 w-full max-w-md text-[10px] font-mono" style="z-index:2;">
+              <div id="finish-enemy" class="text-left"></div>
+              <div id="finish-player" class="text-left"></div>
+            </div>
+            <div id="finish-count" class="mt-2 text-[#d4af37] font-mono text-xs" style="z-index:2;">0</div>
             <img id="finish-cum-left" src="cumleft.png" class="absolute hidden" alt="" style="z-index:60;width:180px;height:120px;pointer-events:none;object-fit:contain;" />
             <img id="finish-cum-right" src="cumright.png" class="absolute hidden" alt="" style="z-index:60;width:180px;height:120px;pointer-events:none;object-fit:contain;" />
             <div class="absolute bottom-2 text-[10px] font-mono text-gh-muted" style="z-index:2;">This will close when GM ends turn.</div>
@@ -545,9 +595,22 @@
 
         <!-- Drink Mug strip -->
         <div class="p-3 border-t border-black bg-gh-bg/80">
-          <div class="text-xs font-mono text-gh-heading mb-2">Drink Mug:</div>
-          <div id="mug-row" class="flex gap-2 items-end"></div>
-          <button id="drink-btn" onclick="drinkMug()" class="mt-2 px-3 py-1 rounded bg-gh-subtle text-[11px] font-mono transition">Drink</button>
+          <div class="flex items-end justify-between gap-4">
+            <div>
+              <div class="text-xs font-mono text-gh-heading mb-2">Drink Mug:</div>
+              <div id="mug-row" class="flex gap-2 items-end"></div>
+              <button id="drink-btn" onclick="drinkMug()" class="mt-2 px-4 py-2 rounded-lg bg-gh-subtle text-xs font-mono font-bold transition border border-gh-border">Drink</button>
+            </div>
+            <div class="flex flex-col items-center">
+              <div class="text-[10px] font-mono text-gh-muted mb-1">BOOTH TIME</div>
+              <div id="booth-clock" class="relative w-16 h-16 rounded-full border-2 border-gh-green bg-gh-card flex items-center justify-center">
+                <div id="clock-hour" class="absolute w-0.5 h-3 bg-gh-heading origin-bottom" style="bottom:50%;transform:rotate(0deg)"></div>
+                <div id="clock-min" class="absolute w-0.5 h-4 bg-gh-blue origin-bottom" style="bottom:50%;transform:rotate(0deg)"></div>
+                <div class="w-1.5 h-1.5 rounded-full bg-gh-heading absolute"></div>
+              </div>
+              <div id="booth-digital" class="mt-1 text-[10px] font-mono text-gh-blue">00:00:00</div>
+            </div>
+          </div>
         </div>
 
         <!-- Queued Movements Tray -->
@@ -572,10 +635,7 @@
         </div>
         <div id="event-log" class="p-3 h-40 overflow-y-auto space-y-1.5 font-mono text-xs bg-gh-bg"></div>
         <div class="px-3 py-2 border-t border-gh-border flex items-center justify-between gap-2 bg-gh-bg/80">
-          <label class="flex items-center gap-2 text-[11px] font-mono text-gh-muted cursor-pointer select-none">
-            <input id="hypno-log-toggle" type="checkbox" class="accent-[#58a6ff]" onchange="setHypnoLogEnabled(this.checked)" />
-            Hypno log flavor
-          </label>
+          <span class="text-[10px] font-mono text-gh-muted">Hypno flavor follows Hypno Mode</span>
           <span id="hypno-log-hint" class="text-[10px] font-mono text-gh-muted">every 30s · themed by palette</span>
         </div>
         <div class="px-3 py-2 border-t border-gh-border flex items-center justify-between gap-2 bg-gh-bg/60">
@@ -623,6 +683,7 @@
                 <div id="force-overlay" class="hidden absolute inset-0 flex items-center justify-center" style="z-index:30;pointer-events:none;">
                   <div class="w-[200px] h-[200px] rounded-full flex items-center justify-center text-7xl" style="background:#5c1a1a;border:4px solid #f85149;">💪</div>
                 </div>
+                <div id="portrait-hypno" class="hidden" style="position:absolute;inset:0;z-index:5;pointer-events:none;"></div>
                 <span id="portrait-placeholder" class="absolute inset-0 flex items-center justify-center text-6xl text-gh-muted/30 select-none">?</span>
               </div>
               <div id="portrait-arrows" class="flex justify-center gap-1 mt-1">
@@ -742,43 +803,58 @@
           <span id="holes-defeated-value" class="px-2.5 py-0.5 rounded bg-gh-purple/20 border border-gh-purple/40 text-gh-purple font-bold">0</span>
         </div>
 
-        <!-- Currency -->
-        <div class="bg-gh-bg border border-gh-border rounded-lg px-3 py-2 space-y-1.5">
-          <div class="text-xs font-mono font-bold text-gh-heading">CURRENCY</div>
-          <select id="currency-select" onchange="dispatchAction({ type: 'SET_CURRENCY', value: this.value })" class="w-full px-2 py-1 rounded bg-gh-card border border-gh-border text-xs font-mono text-gh-heading"></select>
-        </div>
-
-        <!-- Player-chosen Populate Opening color style (syncs to GM) -->
-        <div class="bg-gh-bg border border-gh-border rounded-lg px-3 py-2 space-y-1.5">
-          <div class="flex items-center justify-between text-xs font-mono">
-            <span class="font-bold text-gh-heading tracking-wide">COCK COMBINATION</span>
-            <span class="text-[10px] text-gh-muted">syncs to GM</span>
+        <!-- Combined Settings (hidden after lock) -->
+        <div id="prelock-settings" class="bg-gh-bg border border-gh-border rounded-lg px-3 py-2 space-y-3">
+          <div class="text-xs font-mono font-bold text-gh-heading">SESSION SETTINGS</div>
+          <div>
+            <div class="text-[11px] font-mono text-gh-muted mb-1">SESSION TIME</div>
+            <select id="session-time-select" onchange="dispatchAction({ type: 'SET_SESSION_TIME', value: this.value })" class="w-full px-2 py-1 rounded bg-gh-card border border-gh-border text-xs font-mono text-gh-heading">
+              <option value="">Click to select</option>
+              <option value="30">30 Minutes</option>
+              <option value="60">1 Hour</option>
+              <option value="120">2 Hours</option>
+              <option value="0">Trapped (no limit)</option>
+            </select>
           </div>
-          <select id="player-palette-select" onchange="dispatchAction({ type: 'SET_PALETTE', mode: this.value })" class="w-full px-2.5 py-1.5 rounded bg-gh-card border border-gh-border text-xs font-mono text-gh-heading focus:outline-none focus:border-gh-blue">
-            <option value="standard">Standard ⬜🟫⬛</option>
-            <option value="prismatic">Multiverse ⬜🟫⬛🟩🟥🟪</option>
-            <option value="obsidian">Blacked ⬛⬛⬛</option>
-            <option value="alabaster">Bleached ⬜⬜⬜</option>
-            <option value="verdant_goblin">Goblin'd 🟩</option>
-            <option value="verdant_orc">Orc'd 🟩</option>
-            <option value="hounds">Knotted 🐕🐕🐕</option>
-            <option value="cavalry">Horsecock 🐎🐎🐎</option>
-          </select>
-          <label class="flex items-center gap-2 text-[11px] font-mono text-gh-muted pt-1 cursor-pointer select-none">
-            <input id="hyper-toggle" type="checkbox" class="accent-[#58a6ff]" onchange="dispatchAction({ type: 'SET_HYPER', value: this.checked })" />
-            HYPER
-          </label>
-        </div>
-        <div class="bg-gh-bg border border-gh-border rounded-lg px-3 py-2 space-y-1.5">
-          <div class="text-xs font-mono font-bold text-gh-heading">ADVANCED</div>
-          <label class="flex items-center gap-2 text-[11px] font-mono text-gh-muted cursor-pointer select-none">
-            <input id="gokkun-toggle" type="checkbox" class="accent-[#58a6ff]" onchange="dispatchAction({ type: 'SET_GOKKUN', value: this.checked })" />
-            Gokkun mode
-          </label>
-          <label class="flex items-center gap-2 text-[11px] font-mono text-gh-muted cursor-pointer select-none">
-            <input id="forced-gokkun-toggle" type="checkbox" class="accent-[#58a6ff]" onchange="dispatchAction({ type: 'SET_FORCED_GOKKUN', value: this.checked })" />
-            Forced Gokkun
-          </label>
+          <div>
+            <div class="text-[11px] font-mono text-gh-muted mb-1">CURRENCY</div>
+            <select id="currency-select" onchange="dispatchAction({ type: 'SET_CURRENCY', value: this.value })" class="w-full px-2 py-1 rounded bg-gh-card border border-gh-border text-xs font-mono text-gh-heading"></select>
+          </div>
+          <div>
+            <div class="flex items-center justify-between text-[11px] font-mono mb-1">
+              <span class="text-gh-heading">COCK COMBINATION</span>
+              <span class="text-gh-muted">syncs to GM</span>
+            </div>
+            <select id="player-palette-select" onchange="dispatchAction({ type: 'SET_PALETTE', mode: this.value })" class="w-full px-2.5 py-1.5 rounded bg-gh-card border border-gh-border text-xs font-mono text-gh-heading focus:outline-none focus:border-gh-blue">
+              <option value="standard">Standard ⬜🟫⬛</option>
+              <option value="prismatic">Multiverse ⬜🟫⬛🟩🟥🟪</option>
+              <option value="obsidian">Blacked ⬛⬛⬛</option>
+              <option value="alabaster">Bleached ⬜⬜⬜</option>
+              <option value="verdant_goblin">Goblin'd 🟩</option>
+              <option value="verdant_orc">Orc'd 🟩</option>
+              <option value="hounds">Knotted 🐕🐕🐕</option>
+              <option value="cavalry">Horsecock 🐎🐎🐎</option>
+            </select>
+            <label class="flex items-center gap-2 text-[11px] font-mono text-gh-muted pt-1 cursor-pointer select-none">
+              <input id="hyper-toggle" type="checkbox" class="accent-[#58a6ff]" onchange="dispatchAction({ type: 'SET_HYPER', value: this.checked })" />
+              HYPER
+            </label>
+          </div>
+          <div>
+            <div class="text-[11px] font-mono text-gh-heading mb-1">ADVANCED</div>
+            <label class="flex items-center gap-2 text-[11px] font-mono text-gh-muted cursor-pointer select-none">
+              <input id="gokkun-toggle" type="checkbox" class="accent-[#58a6ff]" onchange="dispatchAction({ type: 'SET_GOKKUN', value: this.checked })" />
+              Gokkun mode
+            </label>
+            <label class="flex items-center gap-2 text-[11px] font-mono text-gh-muted cursor-pointer select-none mt-1">
+              <input id="forced-gokkun-toggle" type="checkbox" class="accent-[#58a6ff]" onchange="dispatchAction({ type: 'SET_FORCED_GOKKUN', value: this.checked })" />
+              Forced Gokkun
+            </label>
+            <label class="flex items-center gap-2 text-[11px] font-mono text-gh-muted cursor-pointer select-none mt-1">
+              <input id="hypno-mode-toggle" type="checkbox" class="accent-[#58a6ff]" onchange="toggleHypnoMode(this.checked)" />
+              Hypno Mode
+            </label>
+          </div>
         </div>
       </div>
 
@@ -844,19 +920,31 @@
       </div>
 
       <!-- GM CONTROL PANEL -->
-      <div id="gm-control-card" class="bg-gh-card border border-gh-border rounded-xl p-4 space-y-4 shadow-lg">
-        <div class="flex items-center justify-between border-b border-gh-border pb-2.5">
+      <div id="gm-control-card" class="fixed z-40 w-[520px] max-w-[92vw] bg-gh-card border border-gh-border rounded-xl p-4 space-y-4 shadow-2xl" style="top:80px;right:20px;">
+        <div id="gm-drag-handle" class="flex items-center justify-between border-b border-gh-border pb-2.5 cursor-move">
           <div>
             <h3 class="text-sm font-bold text-gh-heading">GM Chamber &amp; Damage Controls</h3>
             <p class="text-[11px] text-gh-muted">Populate openings, inspect locked rolls &amp; apply HP damage</p>
           </div>
           <span class="px-2 py-0.5 rounded text-[11px] font-mono bg-gh-purple/20 text-gh-purple border border-gh-purple/40">GM ONLY</span>
+          <button onclick="document.getElementById('gm-control-card').classList.toggle('hidden')" class="ml-2 text-xs font-mono text-gh-muted hover:text-gh-heading">✕</button>
+        </div>
+
+        <!-- Compact GM Action Icons -->
+        <div class="flex gap-2 items-center mb-2">
+          <button id="resolve-all-btn" onclick="dispatchAction({ type: 'RESOLVE_ALL_ATTACKS' })" title="Apply All Rolled Damage" class="hidden">
+          <button id="next-turn-btn" onclick="dispatchAction({ type: 'NEXT_PLAYER_TURN' })" title="End GM Turn" class="flex-1 py-2 px-2 rounded-lg bg-gh-orange hover:bg-gh-orange/80 text-gh-bg text-xs font-bold transition flex items-center justify-center gap-1">
+            ⏭ End Turn
+          </button>
+          <button onclick="dispatchAction({ type: 'BEGIN_SESSION' })" title="Begin Session Recording" class="flex-1 py-2 px-2 rounded-lg bg-gh-green hover:bg-gh-greenHover text-white text-xs font-bold transition flex items-center justify-center gap-1">
+            ⏺ Begin
+          </button>
         </div>
 
         <!-- 1d6 Populate & Palette Selector -->
         <div class="flex flex-wrap items-center gap-2">
-          <button onclick="dispatchAction({ type: 'ROLL_1D6_OPENINGS' })" class="flex-1 py-2 px-3 rounded-lg bg-gh-blue hover:bg-gh-blue/80 text-gh-bg font-bold text-xs font-mono transition">
-            🎲 Roll 1d6 Populate Openings
+          <button onclick="if(confirm('By clicking okay you are resetting the board.')) dispatchAction({ type: 'ROLL_1D6_OPENINGS' })" class="flex-1 py-2 px-3 rounded-lg bg-gh-blue hover:bg-gh-blue/80 text-gh-bg font-bold text-xs font-mono transition">
+            Populate Holes
           </button>
 
           <select id="palette-select" onchange="dispatchAction({ type: 'SET_PALETTE', mode: this.value })" class="px-2.5 py-2 rounded-lg bg-gh-bg border border-gh-border text-xs font-mono text-gh-heading focus:outline-none focus:border-gh-blue">
@@ -876,11 +964,9 @@
           <div class="flex-1 min-w-[200px] space-y-2">
             <div class="flex items-center justify-between">
               <span class="text-xs font-mono font-semibold text-gh-heading">Locked Player Rolls</span>
-              <button id="resolve-all-btn" onclick="dispatchAction({ type: 'RESOLVE_ALL_ATTACKS' })" class="hidden px-2.5 py-1 rounded bg-gh-green hover:bg-gh-greenHover text-white font-mono text-[11px] font-bold transition">
-                ⚡ Apply All
-              </button>
             </div>
             <div id="gm-attack-queue-list" class="space-y-1.5 text-xs"></div>
+            <button onclick="copyBoardBBCode()" class="mt-2 w-full py-1.5 rounded bg-gh-subtle hover:bg-gh-border border border-gh-border text-xs font-mono text-gh-heading">Copy Board (BBCode) (F-list)</button>
           </div>
           <div class="flex-1 min-w-[200px] space-y-1.5">
             <span class="text-xs font-mono font-semibold text-gh-heading">Manual HP Overrides</span>
@@ -888,23 +974,17 @@
           </div>
         </div>
 
-        <!-- XP & Rank Tracking -->
-        <div class="bg-gh-bg border border-gh-border rounded-lg p-3 space-y-2">
-          <div class="flex items-center justify-between text-xs font-mono">
-            <span class="font-semibold text-gh-heading">Lifetime Totals and EXP</span>
+        <!-- XP & Rank Tracking (compact) -->
+        <details class="bg-gh-bg border border-gh-border rounded-lg p-2 text-xs">
+          <summary class="cursor-pointer font-semibold text-gh-heading flex items-center justify-between">
+            <span>Lifetime Totals & EXP</span>
             <span id="gm-xp-display" class="text-gh-purple font-bold">0 XP</span>
+          </summary>
+          <div class="mt-2 max-h-48 overflow-y-auto space-y-1 font-mono text-[11px]">
+            <div id="gm-rank-list"></div>
+            <div id="gm-finish-summary" class="mt-1 text-[10px] text-gh-muted"></div>
           </div>
-          <div id="gm-rank-list" class="space-y-1.5 text-xs font-mono"></div>
-          <div id="gm-finish-summary" class="text-[11px] text-gh-muted"></div>
-        </div>
-
-        <!-- End GM Turn -->
-        <button onclick="dispatchAction({ type: 'BEGIN_SESSION' })" class="w-full py-2 px-3 rounded-lg bg-gh-green hover:bg-gh-greenHover text-white font-bold text-xs font-mono transition">
-          Begin Session Recording
-        </button>
-        <button id="next-turn-btn" onclick="dispatchAction({ type: 'NEXT_PLAYER_TURN' })" disabled class="w-full py-2.5 px-4 rounded-lg bg-gh-orange hover:bg-gh-orange/80 disabled:opacity-40 disabled:cursor-not-allowed text-gh-bg font-bold text-xs font-mono transition">
-          ⏭ End GM Turn → Next Player Round
-        </button>
+        </details>
       </div>
 
     </section>
@@ -1039,7 +1119,7 @@ const ICON_ASS_CUM = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAGQAAABkCAYA
         fatigue: 0
       },
       logs: [
-        { tag: 'SYSTEM', text: 'Chamber initialized. GM: click "Roll 1d6 Populate Openings" to begin.', color: 'text-gh-blue' }
+        { tag: 'SYSTEM', text: 'Chamber initialized. GM: click "Populate Holes" to begin.', color: 'text-gh-blue' }
       ]
     };
 
@@ -1180,6 +1260,47 @@ const ICON_ASS_CUM = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAGQAAABkCAYA
       return pool[Math.floor(Math.random() * pool.length)];
     }
 
+    function toggleHypnoMode(on) {
+      gameState.hypnoMode = !!on;
+      setHypnoLogEnabled(!!on);
+      if (on) {
+        rollHypnoLevel();
+      } else {
+        gameState.hypnoLevel = 0;
+        updateHypnoPortrait();
+      }
+    }
+
+    function rollHypnoLevel() {
+      if (!gameState.hypnoMode) return;
+      const attackRoll = Math.floor(Math.random() * 20) + 1 + Math.floor(Math.random() * 20) + 1;
+      const focus = gameState.playerStats?.core?.focus || 0;
+      let resist = 0;
+      for (let i = 0; i < 3; i++) resist += Math.floor(Math.random() * 10) + 1;
+      for (let i = 0; i < focus; i++) resist += Math.floor(Math.random() * 6) + 1;
+      const net = Math.max(0, attackRoll - resist);
+      let level = 1;
+      if (net >= 81) level = 5;
+      else if (net >= 61) level = 4;
+      else if (net >= 41) level = 3;
+      else if (net >= 21) level = 2;
+      else level = 1;
+      gameState.hypnoLevel = level;
+      updateHypnoPortrait();
+      addLog('HYPNO', `Hypno level ${level} (2d20=${attackRoll} vs resist ${resist}).`, 'text-gh-purple');
+    }
+
+    function updateHypnoPortrait() {
+      const overlay = document.getElementById('portrait-hypno');
+      if (!overlay) return;
+      const lvl = gameState.hypnoLevel || 0;
+      overlay.className = '';
+      overlay.style.display = lvl >= 2 ? 'block' : 'none';
+      if (lvl === 2) overlay.classList.add('hypno-haze');
+      else if (lvl === 3) overlay.classList.add('hypno-haze-strong');
+      else if (lvl === 4) overlay.classList.add('hypno-spiral');
+      else if (lvl >= 5) overlay.classList.add('hypno-spiral-strong');
+    }
     function setHypnoLogEnabled(on) {
       hypnoLogEnabled = !!on;
       const toggle = document.getElementById('hypno-log-toggle');
@@ -1350,18 +1471,22 @@ const ICON_ASS_CUM = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAGQAAABkCAYA
       if (gameState.phase !== 'PLAYER_PLAN') return false;
       if (gameState.attacks.length >= getMaxMovements()) return false;
 
+      // Forced deepthroat: only oral techniques on the forced hole are allowed
+      if (gameState.forcedDeepthroat) {
+        if (weapon !== 'bite') return false;
+        const forcedHole = gameState.openings.find(o => o.id === gameState.forcedDeepthroat.hole);
+        return !!(forcedHole && forcedHole.active);
+      }
+
       if (weapon === 'bite' && gameState.attacks.some(a => a.type === 'bite')) return false;
       if (weapon === 'tail' && gameState.attacks.some(a => a.type === 'tail')) return false;
       if (weapon === 'claws' && gameState.attacks.some(a => a.type === 'claws' && a.clawSlot === clawSlot)) return false;
 
       if (weapon === 'claws') {
         const targets = getHandjobTargets();
-        // Handjob II stays available even if only one hole is in reach
-        // so both handjobs can double up on that same hole
         return targets.length > 0;
       }
 
-      // Oral / Anal-Vaginal: need at least one active hole on a wall not taken by the other
       if (weapon === 'bite' || weapon === 'tail') {
         const otherPrimary = weapon === 'bite' ? 'tail' : 'bite';
         const blockedSides = new Set();
@@ -1527,6 +1652,8 @@ const ICON_ASS_CUM = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAGQAAABkCAYA
           conn.on('open', () => {
             updateSyncStatus(`GM LIVE · ROOM ${code} (PLAYER CONNECTED)`, 'bg-gh-greenHover');
             showToast('Player connected to your session!');
+            const btn = document.getElementById('reconnect-btn');
+            if (btn) btn.classList.add('hidden');
             broadcastState();
           });
           conn.on('data', msg => {
@@ -1537,6 +1664,8 @@ const ICON_ASS_CUM = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAGQAAABkCAYA
           conn.on('close', () => {
             updateSyncStatus(`GM HOST · ROOM ${code} (DISCONNECTED)`, 'bg-gh-orange');
             showToast('Player disconnected.');
+            const btn = document.getElementById('reconnect-btn');
+            if (btn) btn.classList.remove('hidden');
           });
         });
 
@@ -1573,6 +1702,8 @@ const ICON_ASS_CUM = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAGQAAABkCAYA
           conn.on('open', () => {
             updateSyncStatus(`PLAYER SYNCED · ROOM ${code}`, 'bg-gh-greenHover');
             showToast(`Connected to GM Room ${code}!`);
+            const btn = document.getElementById('reconnect-btn');
+            if (btn) btn.classList.add('hidden');
           });
 
           conn.on('data', msg => {
@@ -1585,6 +1716,8 @@ const ICON_ASS_CUM = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAGQAAABkCAYA
           conn.on('close', () => {
             updateSyncStatus(`DISCONNECTED FROM ${code}`, 'bg-gh-red');
             showToast('Lost connection to GM host.');
+            const btn = document.getElementById('reconnect-btn');
+            if (btn) btn.classList.remove('hidden');
           });
         });
 
@@ -1597,12 +1730,71 @@ const ICON_ASS_CUM = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAGQAAABkCAYA
       renderAll();
     }
 
+    function reconnectSession() {
+      if (appSession.role === 'PLAYER' && appSession.roomCode) {
+        joinAsPlayer(appSession.roomCode);
+      } else if (appSession.role === 'GM' && appSession.roomCode) {
+        startAsGM();
+      } else {
+        showToast('No session to reconnect.');
+      }
+    }
     function updateSyncStatus(label, dotClass) {
       document.getElementById('sync-label').textContent = label;
       const dot = document.getElementById('sync-dot');
       dot.className = `w-2 h-2 rounded-full ${dotClass}`;
     }
 
+    function copyBoardBBCode() {
+      const char = gameState.character || {};
+      const name = char.name || 'Player';
+      const stam = gameState.playerStats?.currentStamina ?? 50;
+      const max = getMaxStamina();
+      const ratio = Math.max(0, Math.min(1, stam / max));
+      const bars = Math.round(ratio * 10);
+      const bar = '█'.repeat(bars) + '░'.repeat(10 - bars);
+      const debuffs = gameState.debuffs || {};
+      const status = debuffs.horny ? 'Horny' : debuffs.addicted ? 'Addicted' : debuffs.cumDrunk ? 'Cum-Drunk' : debuffs.aroused ? 'Aroused' : 'None';
+      const openHoles = gameState.openings.filter(o => o.active);
+      const holeLines = openHoles.map(o => {
+        const emoji = o.color?.emoji || '⬛';
+        const hpColor = o.hp <= o.maxHp * 0.15 ? 'red' : o.hp <= o.maxHp * 0.5 ? 'orange' : 'green';
+        const hpText = o.hp <= o.maxHp * 0.5 ? `[sub]${o.hp} HP[/sub]` : `${o.hp} HP`;
+        const horny = o.horny ? '[color=red]❤️ Horny[/color]' : '[color=gray]😴 Flaccid[/color]';
+        return `[color=${o.color?.name === 'white' ? 'white' : o.color?.name === 'green' ? 'green' : 'black'}]${emoji}[/color] ${o.label} · [color=${hpColor}]${hpText}[/color] · ${o.inches || 0}" · ${horny}`;
+      }).join('\n');
+      const assigned = gameState.attacks.filter(a => a.openingId);
+      const assignLines = assigned.length
+        ? assigned.map(a => {
+            const icon = a.type === 'bite' ? '👄' : a.type === 'claws' ? '✋' : '🍑';
+            const color = a.type === 'bite' ? 'pink' : a.type === 'claws' ? 'cyan' : 'purple';
+            return `[color=${color}]${icon} ${a.openingId.replace('HLE','Hole ')} → ${a.subLabel || a.type}[/color]`;
+          }).join('\n')
+        : '[color=gray]- None yet.[/color]';
+      const recent = (gameState.logs || []).slice(-2).map(l => `[color=pink]${l.tag === 'CUM' ? '💦' : '💔'} ${l.text.replace(/<[^>]+>/g,'').slice(0,80)}[/color]`).join('\n');
+      const text = `[b][color=purple]✨ KING'S COLLECTION ✨[/color][/b]
+[color=cyan]📍 Round ${gameState.round} · ${gameState.phase === 'PLAYER_PLAN' ? 'Player Planning' : 'GM Resolve'}[/color]
+
+[b][color=pink]👤 ${name}[/color][/b]
+[color=red]❤️ Stamina ${stam}/${max}[/color] [color=gray][${bar}][/color]
+[color=orange]🔥 Status: ${status}[/color]
+
+[b][color=green]🕳️ OPEN HOLES[/color][/b]
+${holeLines || '[color=gray]None open[/color]'}
+
+[b][color=blue]🎯 ASSIGNED[/color][/b]
+${assignLines}
+
+[b][color=purple]📜 RECENT[/color][/b]
+${recent || '[color=gray]No recent events[/color]'}`;
+      const temp = document.createElement('textarea');
+      temp.value = text;
+      document.body.appendChild(temp);
+      temp.select();
+      document.execCommand('copy');
+      document.body.removeChild(temp);
+      showToast('Board BBCode copied!');
+    }
     function copyInviteLink() {
       if (!appSession.roomCode) return;
       const url = `${window.location.origin}${window.location.pathname}?room=${appSession.roomCode}`;
@@ -2054,7 +2246,25 @@ const ICON_ASS_CUM = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAGQAAABkCAYA
         addLog('STATUS', `${gameState.character?.name || 'Player'} is addicted.`, 'text-gh-red');
       }
       const verb = kind === 'swallow' ? 'swallowed' : 'kept inside';
-      addLog('CUM', `${atk.subLabel || atk.type} on ${op.label}: <span style="color:#f778ba;font-family:JetBrains Mono">${shot}</span> fl oz. ${verb} <span style="background:#1a2a1a;color:#3fb950;padding:0 3px;border-radius:2px">${kept}</span> wasted <span style="background:#2a1a1a;color:#f85149;padding:0 3px;border-radius:2px">${wasted}</span> (${outcome}, 1d20+${rankBonus}=${total} vs DC ${dc}).`, 'text-[#f778ba]');
+      addLog('CUM', `${atk.subLabel || atk.type} on ${op.label}.`, 'text-[#f778ba]');
+      addLog('CUM', `<span style="color:#f778ba;font-family:JetBrains Mono">${shot}</span> fl oz · ${verb} <span style="background:#1a2a1a;color:#3fb950;padding:0 3px;border-radius:2px">${kept}</span> · wasted <span style="background:#2a1a1a;color:#f85149;padding:0 3px;border-radius:2px">${wasted}</span>`, 'text-[#f778ba]');
+      // Face semen tracking
+      const sub = atk.subId || '';
+      let facePct = 0;
+      let faceChance = 0;
+      if (sub === 'crushing_bite') { faceChance = 0.6; facePct = 0.2 + Math.random() * 0.5; } // blowjob 60% of 20-70%
+      else if (sub === 'frost_breath') { faceChance = 0.3; facePct = 1; } // deepthroat 30% of full
+      else if (sub === 'venom_spit') { faceChance = 1; facePct = 0.5 + Math.random() * 0.2; } // ball-worship 100% of 50-70%
+      else if (sub === 'flame_burst') { faceChance = 1; facePct = 0.5 + Math.random() * 0.3; } // cock worship 100% of 50-80%
+      else if (sub === 'roar_shockwave') { faceChance = 1; facePct = 0.5 + Math.random() * 0.3; } // titjob 100% of 50-80%
+      else if (atk.type === 'claws') { faceChance = 1; facePct = 0.5 + Math.random() * 0.2; } // handjob 50-70%
+      if (Math.random() < faceChance && facePct > 0) {
+        const faceAmt = +(shot * facePct).toFixed(1);
+        if (!gameState.semenBreakdown) gameState.semenBreakdown = {};
+        gameState.semenBreakdown.face = (gameState.semenBreakdown.face || 0) + faceAmt;
+        addLog('CUM', `<span style="color:#f778ba">+ ${faceAmt} fl oz on face</span>`, 'text-[#f778ba]');
+      }
+      op.lastDeposit = { color: op.color?.name || 'unknown', emoji: op.color?.emoji || '', shot, kept, wasted, kind, hole: op.label, location: kind === 'swallow' ? 'mouth' : (atk.type === 'tail' ? 'ass' : 'pussy') };
     }
 
     function awardHoleXp(specialty) {
@@ -2215,6 +2425,7 @@ const ICON_ASS_CUM = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAGQAAABkCAYA
             return {
               ...op,
               active: isActive,
+              justOpened: isActive,
               hp: hp,
               maxHp: gameState.colorMode === 'cavalry' ? 50 : 15,
               color: isActive ? pickRandomColor(gameState.colorMode) : null,
@@ -2223,6 +2434,10 @@ const ICON_ASS_CUM = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAGQAAABkCAYA
               horny: false
             };
           });
+          setTimeout(() => {
+            gameState.openings.forEach(o => o.justOpened = false);
+            renderChamber();
+          }, 2800);
           gameState.attacks = [];
           gameState.phase = 'PLAYER_PLAN';
           gameState.round = 1;
@@ -2231,6 +2446,10 @@ const ICON_ASS_CUM = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAGQAAABkCAYA
           break;
         }
 
+        case 'SET_SESSION_TIME': {
+          gameState.sessionTime = action.value === '0' ? 0 : parseInt(action.value, 10);
+          break;
+        }
         case 'SET_PALETTE': {
           gameState.colorMode = action.mode;
           gameState.openings.forEach(op => {
@@ -2435,7 +2654,6 @@ const ICON_ASS_CUM = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAGQAAABkCAYA
           const nextHp = Math.max(0, Math.min(op.maxHp, op.hp + action.delta));
           op.hp = nextHp;
           op.active = op.hp > 0;
-
           if (op.active && !wasActive) {
             op.color = pickRandomColor(gameState.colorMode);
             op.depleted = false;
@@ -2443,18 +2661,28 @@ const ICON_ASS_CUM = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAGQAAABkCAYA
           }
           if (!op.active) {
             op.color = null;
-            if (wasActive) {
-              op.depleted = true;
-              op.depletedThisTurn = true;
-              op.failStreak = 0;
-              op.timesDepleted = (op.timesDepleted || 0) + 1;
-              gameState.holesDefeated = (gameState.holesDefeated || 0) + 1;
-              const burstRoll = Math.floor(Math.random() * 20) + 1;
-              applyStaminaDamage(burstRoll, `${op.label} depleted (1d20)`);
-            }
+            // Manual close does not count as a finish
           }
           addLog('GM', `Adjusted ${op.label} to ${op.hp} HP (${op.active ? 'ACTIVE' : 'CLOSED'}).`, 'text-gh-blue');
           AudioFX.playTone(400, 0.05);
+          break;
+        }
+        case 'FINISH_HOLE': {
+          const op = gameState.openings.find(o => o.id === action.openingId);
+          if (!op || !op.active) return;
+          op.hp = 0;
+          op.active = false;
+          op.color = null;
+          op.depleted = true;
+          op.depletedThisTurn = true;
+          op.failStreak = 0;
+          op.timesDepleted = (op.timesDepleted || 0) + 1;
+          gameState.holesDefeated = (gameState.holesDefeated || 0) + 1;
+          gameState.lifetimeCocks = (gameState.lifetimeCocks || 0) + 1;
+          if (!gameState.depletedWalls) gameState.depletedWalls = new Set();
+          gameState.depletedWalls.add(op.side);
+          showFinishOverlay();
+          addLog('GM', `Manually finished ${op.label}.`, 'text-gh-red');
           break;
         }
 
@@ -2466,15 +2694,25 @@ const ICON_ASS_CUM = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAGQAAABkCAYA
           gameState.debuffs = {};
           gameState.sessionTips = 0;
           gameState.cumLogs = [];
-          gameState.sessionMugFill = 0;
+          gameState.boothMinutes = 0;
+          gameState._sessionWarned = false;
           gameState.forcedMugFill = 0;
           gameState.mugMilkFill = 0;
-          gameState.semenBreakdown = { swallowed: 0, tits: 0, anal: 0, vaginal: 0, back: 0, ass: 0, thighs: 0, legs: 0, feet: 0, ground: 0 };
+          gameState.semenBreakdown = { swallowed: 0, tits: 0, anal: 0, vaginal: 0, back: 0, ass: 0, thighs: 0, legs: 0, feet: 0, ground: 0, face: 0 };
           addLog('SESSION', 'Session recording began. Stamina restored, debuffs, fatigue, and session counters cleared.', 'text-gh-greenHover');
           break;
         }
         case 'NEXT_PLAYER_TURN': {
+          // Auto-apply any remaining rolled damage before ending
+          const unapplied = gameState.attacks.filter(a => atkIsReadyToApply(a));
+          unapplied.forEach(atk => resolveSingleAttack(atk));
           closeFinishOverlay();
+          // Add booth time based on longest technique this turn (only on player turns)
+          if (gameState.attacks.length) {
+            const times = { fill_mug: 3, crushing_bite: 1.5, frost_breath: 1.5, venom_spit: 5, flame_burst: 5, roar_shockwave: 1.5, heavy_slash: 2, quick_slash: 2, heavy_tail: 1.5 };
+            const longest = Math.max(...gameState.attacks.map(a => times[a.subId] || 1.5));
+            gameState.boothMinutes = (gameState.boothMinutes || 0) + longest;
+          }
           if (gameState.forcedDeepthroat) {
             gameState.forcedDeepthroat.turns = (gameState.forcedDeepthroat.turns || 0) + 1;
             const op = gameState.openings.find(o => o.id === gameState.forcedDeepthroat.hole);
@@ -2493,10 +2731,7 @@ const ICON_ASS_CUM = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAGQAAABkCAYA
           gameState.depletedWalls = new Set();
           appSession.selectedWeapon = 'bite';
           appSession.selectedClawSlot = 0;
-          gameState.phase = 'PLAYER_PLAN';
-          gameState.attacks = [];
-          appSession.selectedWeapon = 'bite';
-          appSession.selectedClawSlot = 0;
+          if (gameState.hypnoMode) rollHypnoLevel();
 
           const totalDefeated = gameState.holesDefeated || 0;
           const reopenedList = [];
@@ -2520,6 +2755,7 @@ const ICON_ASS_CUM = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAGQAAABkCAYA
 
                 if (roll < totalChance) {
                   op.active = true;
+                  op.justOpened = true;
                   op.hp = op.maxHp;
                   op.color = pickRandomColor(gameState.colorMode);
                   const inches = rollInches(gameState.colorMode, gameState.hyper);
@@ -2537,6 +2773,10 @@ const ICON_ASS_CUM = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAGQAAABkCAYA
 
           if (reopenedList.length > 0) {
             addLog('REOPEN', `Closed hole(s) reopened at 15 HP: ${reopenedList.join(', ')}.`, 'text-gh-greenHover');
+            setTimeout(() => {
+              gameState.openings.forEach(o => o.justOpened = false);
+              renderChamber();
+            }, 2800);
           }
           addLog('ROUND', `Round ${gameState.round} started. Player may assign and roll up to 3 attacks.`, 'text-gh-greenHover');
           AudioFX.playTone(620, 0.12);
@@ -2694,6 +2934,18 @@ const ICON_ASS_CUM = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAGQAAABkCAYA
             const choseTrait = !!gameState.playerStats.traitOptOut || (!!gameState.playerStats.weakness && !!gameState.playerStats.perk);
             if (!choseTrait) {
               showToast('Pick a weakness and a perk, or opt out, before locking.');
+              return;
+            }
+            if (!gameState.sessionTime && gameState.sessionTime !== 0) {
+              showToast('Pick a Session Time before locking.');
+              return;
+            }
+            if (!gameState.currency) {
+              showToast('Pick a Currency before locking.');
+              return;
+            }
+            if (!gameState.colorMode) {
+              showToast('Pick a Cock Combination before locking.');
               return;
             }
           }
@@ -2871,7 +3123,8 @@ const ICON_ASS_CUM = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAGQAAABkCAYA
           const badgeColor = atk.type === 'bite' ? '#d29922' : (atk.type === 'tail' ? '#a371f7' : '#58a6ff');
           let iconSrc = ICON_HANDS;
           let iconNudge = 0;
-          if (atk.type === 'tail') { iconSrc = ICON_ASS; iconNudge = 2; }
+          if (atk.subId === 'fill_mug') { iconSrc = 'data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="%23f0f6fc"><path d="M4 6h12v8a4 4 0 0 1-4 4H8a4 4 0 0 1-4-4V6zm12 2h2a2 2 0 0 1 0 4h-2V8z"/></svg>'; }
+          else if (atk.type === 'tail') { iconSrc = ICON_ASS; iconNudge = 2; }
           else if (atk.type === 'bite') iconSrc = (atk.subId === 'roar_shockwave') ? ICON_TITS : ICON_LIPS;
 
           const label = atk.type === 'claws' ? (atk.clawSlot === 0 ? 'HJ1' : 'HJ2') : (atk.type === 'bite' ? 'Oral' : 'Anal');
@@ -2909,6 +3162,7 @@ const ICON_ASS_CUM = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAGQAAABkCAYA
             <circle class="hole-disc" cx="${cx}" cy="${cy}" r="22"
               fill="${op.active ? '#0d1117' : '#161b22'}"
               stroke="${op.active ? '#3fb950' : '#f85149'}" stroke-width="2.5" />
+            ${op.active && op.justOpened ? `<circle cx="${cx}" cy="${cy}" r="28" fill="none" stroke="#3fb950" stroke-width="3" opacity="0.6" class="new-hole-aura" />` : ''}
             <text x="${cx}" y="${cy + 4}" text-anchor="middle"
               fill="${op.active ? '#f0f6fc' : '#8b949e'}"
               font-family="JetBrains Mono, monospace" font-weight="700" font-size="9"
@@ -2996,6 +3250,9 @@ const ICON_ASS_CUM = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAGQAAABkCAYA
       const overlay = document.getElementById('finish-overlay');
       const portrait = document.getElementById('finish-portrait');
       const count = document.getElementById('finish-count');
+      const holesEl = document.getElementById('finish-holes');
+      const enemyEl = document.getElementById('finish-enemy');
+      const playerEl = document.getElementById('finish-player');
       if (!overlay) return;
       overlay.classList.remove('hidden');
       overlay.style.opacity = '0';
@@ -3005,6 +3262,43 @@ const ICON_ASS_CUM = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAGQAAABkCAYA
         setTimeout(() => { portrait.style.opacity = '1'; }, 100);
       }
       if (count) count.textContent = `Lifetime: ${gameState.lifetimeCocks || 0}`;
+      const defeated = gameState.openings.filter(o => o.depletedThisTurn);
+      if (holesEl) {
+        holesEl.innerHTML = defeated.map(o => {
+          const emoji = o.color?.emoji || '';
+          return `<div class="hole-line">${emoji} ${o.label} finished</div>`;
+        }).join('');
+      }
+      if (enemyEl) {
+        const lines = defeated.map(o => {
+          const d = o.lastDeposit;
+          if (!d) return '';
+          const action = d.kind === 'swallow' ? 'emptied' : 'covered';
+          const loc = d.location || 'body';
+          return `<div>+ The ${d.emoji} ${d.color} from ${d.hole} ${action} ${d.kept.toFixed(1)} fl oz of semen onto ${loc}.</div>
+                  ${d.wasted > 0 ? `<div class="text-gh-muted">+ ${d.wasted.toFixed(1)} fl oz spilled</div>` : ''}`;
+        }).join('');
+        const reopened = gameState.openings.filter(o => o.justOpened && !o.depletedThisTurn);
+        const reopenLine = reopened.length ? `<div class="mt-2 text-gh-greenHover">${reopened.map(o => o.label).join(', ')} reopened</div>` : '<div class="mt-2 text-gh-muted">No new holes</div>';
+        enemyEl.innerHTML = `<div class="text-gh-heading font-semibold mb-1">SEMEN</div>${lines}${reopenLine}`;
+      }
+      if (playerEl) {
+        const stam = gameState.playerStats?.currentStamina ?? 50;
+        const max = getMaxStamina();
+        const ratio = Math.max(0, Math.min(1, stam / max));
+        const bar = `<div style="height:6px;background:#2a1a1a;border-radius:2px;overflow:hidden"><div style="width:${ratio*100}%;height:100%;background:#f85149"></div></div>`;
+        const debuffs = gameState.debuffs || {};
+        const icons = [];
+        if (debuffs.horny) icons.push('❤️ HORNY');
+        if (debuffs.addicted) icons.push('🤤 ADDICTED');
+        if (debuffs.cumDrunk) icons.push('😵 CUM-DRUNK');
+        if (debuffs.runnyMakeup) icons.push('💄 RUNNY');
+        playerEl.innerHTML = `<div class="text-gh-heading font-semibold mb-1">PLAYER</div>
+          <div style="background:#3a0a0a;padding:2px 4px;border-radius:2px;color:#f85149;font-size:9px">[STAMINA] ${stam}/${max}</div>
+          ${bar}
+          <div class="mt-1 text-center italic text-gh-text">Stamina takes a hit</div>
+          ${icons.length ? `<div class="mt-2">${icons.join('<br>')}</div>` : '<div class="mt-2 text-gh-muted">No new status</div>'}`;
+      }
       const walls = gameState.depletedWalls || new Set();
       const left = document.getElementById('finish-cum-left');
       const right = document.getElementById('finish-cum-right');
@@ -3110,13 +3404,14 @@ const ICON_ASS_CUM = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAGQAAABkCAYA
           `Semen drained by tits: ${titKept.toFixed(1)} fl oz`,
           `Semen taken anally: ${analKept.toFixed(1)} fl oz`,
           `Semen taken vaginally: ${vagKept.toFixed(1)} fl oz`,
+          `Semen on face: ${(gameState.semenBreakdown?.face || 0).toFixed(1)} fl oz`,
           `Semen on back: 0.0 fl oz`,
           `Semen on ass: 0.0 fl oz`,
           `Semen on thighs: 0.0 fl oz`,
           `Semen on legs: 0.0 fl oz`,
           `Semen on feet: 0.0 fl oz`,
           `Semen wasted on ground: 0.0 fl oz`,
-          `Semen caught in a mug: ${(gameState.sessionMugFill || 0).toFixed(1)} fl oz`
+          `Semen caught in a mug: ${((gameState.sessionMugFill || 0) + (gameState.forcedMugFill || 0) + (gameState.mugMilkFill || 0)).toFixed(1)} fl oz`
         ];
       } else {
         const wallets = gameState.wallets || {};
@@ -3202,8 +3497,8 @@ const ICON_ASS_CUM = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAGQAAABkCAYA
       const accounted = back + ass + thighs + legs + feet;
       const totalSpill = [...analLogs, ...vagLogs].reduce((s, l) => s + (l.wasted || 0), 0);
       ground = Math.max(0, totalSpill - accounted);
-      const gokkun = !!gameState.gokkun || !!gameState.gokkunActive;
-      const mugTotal = (gokkun ? ground : 0) + logs.filter(l => l.type === 'bite' || l.type === 'claws').reduce((s, l) => s + (l.wasted || 0), 0);
+      const gokkun = !!gameState.gokkun || !!gameState.gokkunActive || !!gameState.forcedGokkun;
+      const mugTotal = (gameState.sessionMugFill || 0) + (gameState.forcedMugFill || 0) + (gameState.mugMilkFill || 0);
       const mugs = Math.floor(mugTotal / 19.2);
       return techRows + `
         <div class="pt-2 border-t border-gh-border" style="margin-left:1in">
@@ -3213,6 +3508,7 @@ const ICON_ASS_CUM = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAGQAAABkCAYA
             <p>Semen drained by tits: ${titKept.toFixed(1)} fl oz</p>
             <p>Semen taken anally: ${analKept.toFixed(1)} fl oz / ${analLogs.length} creampies</p>
             <p>Semen taken vaginally: ${vagKept.toFixed(1)} fl oz / ${vagLogs.length} creampies</p>
+            <p>Semen on face: ${(gameState.semenBreakdown?.face || 0).toFixed(1)} fl oz</p>
             <p>Semen on back: ${back.toFixed(1)} fl oz${backshots ? ` / ${backshots} backshot` : ''}</p>
             <p>Semen on ass: ${ass.toFixed(1)} fl oz</p>
             <p>Semen on thighs: ${thighs.toFixed(1)} fl oz</p>
@@ -3240,7 +3536,35 @@ const ICON_ASS_CUM = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAGQAAABkCAYA
       renderAll();
     }
 
+    function updateBoothClock() {
+      const mins = gameState.boothMinutes || 0;
+      const h = Math.floor(mins / 60);
+      const m = Math.floor(mins % 60);
+      const s = Math.floor((mins % 1) * 60);
+      const digital = document.getElementById('booth-digital');
+      if (digital) digital.textContent = `${String(h).padStart(2,'0')}:${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}`;
+      const hourEl = document.getElementById('clock-hour');
+      const minEl = document.getElementById('clock-min');
+      if (hourEl) hourEl.style.transform = `rotate(${(h % 12) * 30 + m * 0.5}deg)`;
+      if (minEl) minEl.style.transform = `rotate(${m * 6}deg)`;
+      // Soft warning when session limit is reached
+      const limit = gameState.sessionTime;
+      const clock = document.getElementById('booth-clock');
+      if (limit && limit > 0 && mins >= limit) {
+        if (digital) digital.style.color = '#f85149';
+        if (clock) clock.style.borderColor = '#f85149';
+        if (!gameState._sessionWarned) {
+          gameState._sessionWarned = true;
+          addLog('TIME', `Booth time reached the ${limit}-minute session limit.`, 'text-gh-orange');
+        }
+      } else {
+        if (digital) digital.style.color = '';
+        if (clock) clock.style.borderColor = '';
+      }
+    }
+
     function renderUI() {
+      updateBoothClock();
       const loadout = document.getElementById('player-control-card');
       if (loadout) loadout.classList.toggle('hidden', !(gameState.phase === 'PLAYER_PLAN' && gameState.playerStats.locked));
 
@@ -3286,7 +3610,9 @@ const ICON_ASS_CUM = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAGQAAABkCAYA
       if (gmRanks) gmRanks.innerHTML = buildXpRanksHtml();
 
       const statsLocked = gameState.playerStats.locked;
-      ['currency-select','player-palette-select','hyper-toggle','gokkun-toggle','forced-gokkun-toggle'].forEach(id => {
+      const prelock = document.getElementById('prelock-settings');
+      if (prelock) prelock.classList.toggle('hidden', !!statsLocked);
+      ['currency-select','player-palette-select','hyper-toggle','gokkun-toggle','forced-gokkun-toggle','hypno-mode-toggle'].forEach(id => {
         const el = document.getElementById(id);
         if (el) el.disabled = !!statsLocked;
       });
@@ -3487,11 +3813,27 @@ const ICON_ASS_CUM = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAGQAAABkCAYA
       buttons.forEach(btn => {
         const el = document.getElementById(btn.id);
         if (!el) return;
+
+        // Forced deepthroat: only oral (bite) stays usable and lit
         if (gameState.forcedDeepthroat) {
-          el.className = 'weapon-card p-2.5 rounded-lg border text-left transition border-gh-red bg-gh-subtle opacity-40';
-          el.disabled = true;
+          const isOral = btn.weapon === 'bite';
+          const forcedHole = gameState.openings.find(o => o.id === gameState.forcedDeepthroat.hole);
+          const canUse = isOral && forcedHole && forcedHole.active;
+          el.className = 'weapon-card p-2.5 rounded-lg border text-left transition';
+          if (canUse) {
+            const isSelected = appSession.selectedWeapon === 'bite';
+            el.classList.toggle('border-gh-green', !isSelected);
+            el.classList.toggle('bg-gh-green/10', !isSelected);
+            el.classList.toggle('border-gh-blue', isSelected);
+            el.classList.toggle('bg-gh-blue/20', isSelected);
+            el.disabled = false;
+          } else {
+            el.classList.add('border-gh-red', 'bg-gh-subtle', 'opacity-40');
+            el.disabled = true;
+          }
           return;
         }
+
         const mugSelected = appSession.selectedWeapon === 'mug' && isMugMilkAvailable();
         const mugApplied = gameState.attacks.some(a => a.subId === 'fill_mug');
         if (mugSelected || mugApplied) {
@@ -3557,10 +3899,15 @@ const ICON_ASS_CUM = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAGQAAABkCAYA
 
       const queueList = document.getElementById('gm-attack-queue-list');
       const resolveAllBtn = document.getElementById('resolve-all-btn');
+      const nextTurnBtn = document.getElementById('next-turn-btn');
       if (queueList) {
         const unapplied = gameState.attacks.filter(a => atkIsReadyToApply(a));
         if (resolveAllBtn) {
           resolveAllBtn.classList.toggle('hidden', !(gameState.phase === 'GM_RESOLVE' && unapplied.length > 0));
+        }
+        if (nextTurnBtn) {
+          nextTurnBtn.disabled = false;
+          nextTurnBtn.classList.toggle('opacity-40', gameState.phase !== 'GM_RESOLVE');
         }
         queueList.innerHTML = gameState.attacks.length === 0
           ? `<div class="text-gh-muted bg-gh-bg border border-gh-border rounded p-2.5 text-center">Waiting for Player to assign movements and Lock In.</div>`
@@ -3597,6 +3944,7 @@ const ICON_ASS_CUM = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAGQAAABkCAYA
             <div class="flex items-center gap-1">
               <button onclick="dispatchAction({ type: 'ADJUST_HP', openingId: '${op.id}', delta: -1 })" class="px-2 py-0.5 rounded bg-gh-subtle hover:bg-gh-red/40 text-gh-heading">-1</button>
               <button onclick="dispatchAction({ type: 'ADJUST_HP', openingId: '${op.id}', delta: 1 })" class="px-2 py-0.5 rounded bg-gh-subtle hover:bg-gh-green/40 text-gh-heading">+1</button>
+              <button onclick="dispatchAction({ type: 'FINISH_HOLE', openingId: '${op.id}' })" class="px-2 py-0.5 rounded bg-gh-red/30 hover:bg-gh-red/50 text-gh-heading text-[10px]">Finish</button>
             </div>
           </div>
         `).join('');
@@ -3703,11 +4051,33 @@ const ICON_ASS_CUM = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAGQAAABkCAYA
     function renderAll() {
       renderChamber();
       renderUI();
+      const gmBtn = document.getElementById('gm-panel-btn');
+      if (gmBtn) gmBtn.classList.toggle('hidden', appSession.role !== 'GM' && appSession.role !== 'SOLO');
     }
 
     // =========================================================================
     // 8. INITIALIZATION
     // =========================================================================
+    // Make GM panel draggable
+    (function() {
+      const card = document.getElementById('gm-control-card');
+      const handle = document.getElementById('gm-drag-handle');
+      if (!card || !handle) return;
+      let dragging = false, ox = 0, oy = 0;
+      handle.addEventListener('mousedown', e => {
+        dragging = true;
+        ox = e.clientX - card.offsetLeft;
+        oy = e.clientY - card.offsetTop;
+        e.preventDefault();
+      });
+      document.addEventListener('mousemove', e => {
+        if (!dragging) return;
+        card.style.left = (e.clientX - ox) + 'px';
+        card.style.top = (e.clientY - oy) + 'px';
+        card.style.right = 'auto';
+      });
+      document.addEventListener('mouseup', () => { dragging = false; });
+    })();
     window.addEventListener('DOMContentLoaded', () => {
       setRoomTheme('default');
       const params = new URLSearchParams(window.location.search);
