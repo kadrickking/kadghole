@@ -134,6 +134,10 @@
       0% { opacity: 0.8; r: 22; }
       100% { opacity: 0; r: 34; }
     }
+    @keyframes tipFall {
+      0% { transform: translateY(0) rotate(0deg); opacity: 1; }
+      100% { transform: translateY(280px) rotate(360deg); opacity: 0.3; }
+    }
     #finish-holes .hole-line {
       animation: softGlow 2.4s ease-in-out infinite;
     }
@@ -170,7 +174,7 @@
       pointer-events: none;
       white-space: normal;
       opacity: 0;
-      transition: opacity 0.5s ease;
+      transition: opacity 0.8s ease;
     }
     .stat-tip .tip::after {
       content: '';
@@ -196,6 +200,9 @@
     .status-box[data-status="addicted"]:hover { box-shadow: 0 0 14px rgba(248,81,73,0.75); }
     .status-box[data-status="cumdrunk"]:hover { box-shadow: 0 0 18px rgba(248,81,73,0.95); }
     .status-box[data-status="gaped"]:hover { box-shadow: 0 0 8px rgba(163,113,247,0.5); }
+    @keyframes throbSlow { 0%,100% { box-shadow: 0 0 3px rgba(248,165,184,0.3); } 50% { box-shadow: 0 0 6px rgba(248,165,184,0.5); } }
+    @keyframes throbMed { 0%,100% { box-shadow: 0 0 4px rgba(196,30,58,0.4); } 50% { box-shadow: 0 0 8px rgba(196,30,58,0.6); } }
+    @keyframes throbFast { 0%,100% { box-shadow: 0 0 5px rgba(58,10,18,0.5); } 50% { box-shadow: 0 0 10px rgba(248,81,73,0.7); } }
     .status-box .tip { bottom: calc(100% + 6px); top: auto; left: 50%; right: auto; transform: translateX(-50%); }
     .status-box .tip em { color: #d4af37; font-style: normal; }
       opacity: 0.45;
@@ -302,6 +309,10 @@
       overflow: hidden;
       line-height: 1.25;
     }
+    input[type=number]::-webkit-inner-spin-button,
+    input[type=number]::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+    input[type=number] { -moz-appearance: textfield; }
+
     ::-webkit-scrollbar {
       width: 6px;
       height: 6px;
@@ -442,7 +453,20 @@
         </div>
 
         <!-- Responsive SVG Chamber Map + Rules Overlay -->
-        <div class="relative p-3 sm:p-4 bg-gh-bg flex items-center justify-center">
+        <div class="relative p-3 sm:p-4 bg-gh-bg flex items-center justify-center" id="chamber-container">
+          <div id="finish-overlay" style="position:absolute;top:0;left:0;right:0;bottom:0;z-index:50;display:none;align-items:center;justify-content:center;background:rgba(0,0,0,0.85);">
+            <div style="background:#1a1a1a;border:2px solid #fbbf24;border-radius:12px;padding:16px;max-width:400px;width:90%;color:white;text-align:center;">
+              <div id="finish-shame" style="display:none;margin-bottom:8px;color:#f87171;font-weight:bold;font-size:14px;"></div>
+              <img id="finish-portrait" alt="" style="width:80px;height:120px;object-fit:contain;border:1px solid #4b5563;border-radius:4px;margin:0 auto 8px;" />
+              <div id="finish-holes" style="font-size:13px;font-family:monospace;color:#fde047;margin-bottom:8px;"></div>
+              <div id="finish-columns" style="display:grid;grid-template-columns:1fr 1fr;gap:8px;font-size:11px;font-family:monospace;">
+                <div id="finish-enemy" style="text-align:left;background:#374151;padding:6px;border-radius:4px;"></div>
+                <div id="finish-player" style="text-align:left;background:#374151;padding:6px;border-radius:4px;"></div>
+              </div>
+              <div id="finish-count" style="margin-top:8px;color:#fde047;font-family:monospace;font-size:12px;">0</div>
+              <div style="margin-top:8px;font-size:10px;color:#9ca3af;">Closes when GM ends turn or after 8 seconds</div>
+            </div>
+          </div>
           <svg viewBox="0 0 640 370" class="w-full h-auto max-h-[380px] select-none">
             <defs>
               <pattern id="grid-pattern" width="24" height="24" patternUnits="userSpaceOnUse">
@@ -486,14 +510,14 @@
             </g>
 
             <!-- Wall Labels -->
-            <text x="185" y="18" fill="#8b949e" font-family="JetBrains Mono, monospace" font-size="10" font-weight="600">LEFT WALL · Hole 1–3</text>
-            <text x="455" y="18" text-anchor="end" fill="#8b949e" font-family="JetBrains Mono, monospace" font-size="10" font-weight="600">RIGHT WALL · Hole 4–6</text>
+            <text x="185" y="18" fill="#8b949e" font-family="JetBrains Mono, monospace" font-size="10" font-weight="600"></text>
+            <text x="455" y="18" text-anchor="end" fill="#8b949e" font-family="JetBrains Mono, monospace" font-size="10" font-weight="600"></text>
             <text id="chamber-flavor-text" x="320" y="188" text-anchor="middle" fill="#3d444d" font-family="JetBrains Mono, monospace" font-size="12" font-weight="700" letter-spacing="2">a dingy booth</text>
 
             <!-- Furniture: stool (center) + bucket + theme décor -->
             <g id="chamber-furniture" pointer-events="none">
               <!-- Center stool -->
-              <g id="stool-group" transform="translate(320, 220)">
+              <g id="stool-group" transform="translate(320, 220)" style="cursor:pointer;pointer-events:all;" onclick="selectStool()">
                 <ellipse cx="0" cy="0" rx="22" ry="7" fill="#30363d" stroke="#484f58" stroke-width="1.5"/>
                 <ellipse cx="0" cy="-2" rx="18" ry="5" fill="#21262d"/>
                 <line x1="-14" y1="2" x2="-16" y2="28" stroke="#484f58" stroke-width="2.5" stroke-linecap="round"/>
@@ -501,10 +525,16 @@
                 <line x1="-6" y1="2" x2="-4" y2="26" stroke="#30363d" stroke-width="2" stroke-linecap="round"/>
                 <line x1="6" y1="2" x2="4" y2="26" stroke="#30363d" stroke-width="2" stroke-linecap="round"/>
                 <ellipse cx="0" cy="22" rx="12" ry="3.5" fill="none" stroke="#484f58" stroke-width="1.5"/>
+                <circle id="stool-select-ring" cx="0" cy="0" r="30" fill="none" stroke="#4ade80" stroke-width="2" opacity="0"/>
               </g>
 
               <!-- Litter: condoms + toys (default / cyber / space) -->
               <g id="room-litter">
+                <g id="rare-condom" transform="translate(270, 280)" style="cursor:pointer;display:none;" onclick="clickCondom()">
+                  <ellipse cx="0" cy="0" rx="10" ry="6" fill="#f0f6fc" opacity="0.8"/>
+                  <ellipse cx="0" cy="-2" rx="6" ry="3" fill="#e8e8e8"/>
+                  <path d="M -8,2 Q 0,10 8,2" fill="none" stroke="#c9d1d9" stroke-width="1.5"/>
+                </g>
                 <g transform="translate(250, 300)" opacity="0.7">
                   <ellipse cx="0" cy="0" rx="8" ry="3" fill="#f0f6fc" opacity="0.5"/>
                   <path d="M -6,1 Q 0,8 6,1" fill="none" stroke="#c9d1d9" stroke-width="1"/>
@@ -528,20 +558,15 @@
               </g>
 
               <!-- Right-corner bucket filled with white -->
-              <g transform="translate(420, 300)">
-                <!-- Shadow under bucket -->
+              <g id="bucket-group" transform="translate(420, 300)" style="cursor:pointer;pointer-events:all;" onclick="selectBucket()">
                 <ellipse cx="0" cy="22" rx="16" ry="4" fill="#0d1117" opacity="0.5"/>
-                <!-- Bucket body -->
                 <path d="M -14,-8 L -12,20 Q 0,24 12,20 L 14,-8 Z" fill="#21262d" stroke="#484f58" stroke-width="1.5"/>
-                <!-- White liquid fill -->
                 <path d="M -12.5,-2 L -11,16 Q 0,19 11,16 L 12.5,-2 Z" fill="#f0f6fc" opacity="0.92"/>
-                <!-- Liquid surface highlight -->
                 <ellipse cx="0" cy="-2" rx="12.5" ry="3.5" fill="#ffffff" opacity="0.35"/>
-                <!-- Rim -->
                 <ellipse cx="0" cy="-8" rx="14" ry="4" fill="none" stroke="#8b949e" stroke-width="2"/>
                 <ellipse cx="0" cy="-8" rx="11" ry="2.8" fill="#161b22" opacity="0.4"/>
-                <!-- Handle -->
                 <path d="M -14,-6 Q -22,-20 0,-22 Q 22,-20 14,-6" fill="none" stroke="#484f58" stroke-width="1.8" stroke-linecap="round"/>
+                <circle id="bucket-select-ring" cx="0" cy="0" r="28" fill="none" stroke="#f97316" stroke-width="2" opacity="0"/>
               </g>
             </g>
 
@@ -554,6 +579,16 @@
             <div class="spiral"></div>
             <div id="hypno-flash-text" class="flash-text"></div>
           </div>
+
+          <div id="equip-slots" class="absolute top-2 left-1/2 -translate-x-1/2 flex gap-1 pointer-events-auto z-10">
+            <div class="equip-slot w-8 h-8 rounded border-2 border-dashed border-gray-600 flex items-center justify-center text-xs font-bold cursor-pointer hover:border-green-400 transition" data-slot="accessory" onclick="equipToSlot('accessory')" title="Accessory">A</div>
+            <div class="equip-slot w-8 h-8 rounded border-2 border-dashed border-gray-600 flex items-center justify-center text-xs font-bold cursor-pointer hover:border-green-400 transition" data-slot="oil" onclick="equipToSlot('oil')" title="Oil">L</div>
+            <div class="equip-slot w-8 h-8 rounded border-2 border-dashed border-gray-600 flex items-center justify-center text-xs font-bold cursor-pointer hover:border-green-400 transition" data-slot="toy" onclick="equipToSlot('toy')" title="Toy">T</div>
+            <div class="equip-slot w-6 h-6 rounded border border-dashed border-gray-700 flex items-center justify-center text-[10px] cursor-pointer hover:border-green-400 transition" data-slot="toy2" onclick="equipToSlot('toy2')" title="Toy 2">•</div>
+            <div class="equip-slot w-6 h-6 rounded border border-dashed border-gray-700 flex items-center justify-center text-[10px] cursor-pointer hover:border-green-400 transition" data-slot="toy3" onclick="equipToSlot('toy3')" title="Toy 3">•</div>
+          </div>
+          <div id="equipped-layer" class="absolute inset-0 pointer-events-none" style="z-index:10;"></div>
+          <div id="equipped-bar" class="absolute bottom-4 left-1/2 -translate-x-1/2 flex gap-2 pointer-events-auto z-10"></div>
 
           <!-- Rules / How-to-Play overlay (covers chamber until stats are locked) -->
           <div id="rules-overlay" class="absolute inset-3 sm:inset-4 z-20 rounded-lg bg-gh-bg/90 border border-gh-border backdrop-blur-sm flex flex-col overflow-hidden shadow-xl">
@@ -576,9 +611,9 @@
                 <li>Lock In & Roll ends your turn and passes results to the GM.</li>
               </ul>
             </div>
-            <div class="px-4 py-2 border-t border-gh-border shrink-0">
-              <p class="text-[10px] text-gh-muted font-semibold mb-1.5">Status Effects</p>
-              <div class="flex flex-wrap gap-1.5">
+            <div class="px-4 py-3 border-t border-gh-border shrink-0 text-center">
+              <p class="text-[10px] text-gh-muted font-semibold mb-2">Status Effects</p>
+              <div class="flex justify-center" style="gap:50px;">
                 <div class="stat-tip status-box" data-status="aroused"><div class="tip">+1 damage. No penalty. Removed by Masturbate or <em>Cleanup towel</em>.</div>Aroused</div>
                 <div class="stat-tip status-box" data-status="horny"><div class="tip">−1 Focus, +2 damage, 15% ignore movement. Removed by Masturbate or <em>Cleanup towel</em>.</div>Horny</div>
                 <div class="stat-tip status-box" data-status="addicted"><div class="tip">−2 Focus, +2 damage, 25% ignore. 50% chance to remove with Masturbate. Or use <em>Cleanup towel</em>.</div>Addicted</div>
@@ -614,19 +649,7 @@
               </div>
             </div>
           </div>
-          <div id="finish-overlay" class="hidden absolute inset-3 sm:inset-4 rounded-lg bg-black/70 flex flex-col items-center justify-center" style="z-index:50;transition:opacity .6s ease-in-out;">
-            <div id="finish-shame" class="hidden mb-2 text-center text-red-400 font-bold text-sm max-w-xs" style="z-index:2;"></div>
-            <img id="finish-portrait" alt="" class="w-24 h-36 object-contain opacity-0" style="transition:opacity .2s;z-index:1;" />
-            <div id="finish-holes" class="mt-2 text-center text-xs font-mono text-[#f0f6fc] max-w-xs" style="z-index:2;"></div>
-            <div id="finish-columns" class="mt-3 grid grid-cols-2 gap-4 w-full max-w-md text-[10px] font-mono" style="z-index:2;">
-              <div id="finish-enemy" class="text-left"></div>
-              <div id="finish-player" class="text-left"></div>
-            </div>
-            <div id="finish-count" class="mt-2 text-[#d4af37] font-mono text-xs" style="z-index:2;">0</div>
-            <img id="finish-cum-left" src="cumleft.png" class="absolute hidden" alt="" style="z-index:60;width:180px;height:120px;pointer-events:none;object-fit:contain;" />
-            <img id="finish-cum-right" src="cumright.png" class="absolute hidden" alt="" style="z-index:60;width:180px;height:120px;pointer-events:none;object-fit:contain;" />
-            <div class="absolute bottom-2 text-[10px] font-mono text-gh-muted" style="z-index:2;">This will close when GM ends turn.</div>
-          </div>
+          
         </div>
 
         <!-- Drink Mug strip -->
@@ -828,11 +851,12 @@
                 </div>
                 <div class="flex items-center gap-2">
                   <span class="text-gh-muted shrink-0 w-28">Height:</span>
-                  <input id="char-height" onchange="dispatchAction({ type: 'SET_DETAIL', key: 'height', value: this.value })" class="flex-1 min-w-0 px-2 py-1 rounded bg-gh-card border border-gh-border text-gh-heading" />
+                  <input id="char-height" oninput="formatHeight(this)" onchange="dispatchAction({ type: 'SET_DETAIL', key: 'height', value: this.value })" class="flex-1 min-w-0 px-2 py-1 rounded bg-gh-card border border-gh-border text-gh-heading" placeholder="5'7"" />
                 </div>
                 <div class="flex items-center gap-2">
                   <span class="text-gh-muted shrink-0 w-28">Weight:</span>
-                  <input id="char-weight" onchange="dispatchAction({ type: 'SET_DETAIL', key: 'weight', value: this.value })" class="flex-1 min-w-0 px-2 py-1 rounded bg-gh-card border border-gh-border text-gh-heading" />
+                  <input id="char-weight" type="number" min="0" max="999" oninput="if(this.value>999)this.value=999" onchange="dispatchAction({ type: 'SET_DETAIL', key: 'weight', value: this.value })" class="w-16 px-2 py-1 rounded bg-gh-card border border-gh-border text-gh-heading" style="appearance:textfield;-moz-appearance:textfield;" />
+                  <span class="text-gh-muted text-xs select-none">lbs</span>
                 </div>
                 <div class="flex items-center gap-2">
                   <span class="text-gh-muted shrink-0 w-28">Eye Color:</span>
@@ -871,16 +895,10 @@
           <button id="stats-panel-btn" onclick="toggleStatsPanel()" class="w-full py-1.5 rounded bg-gh-subtle text-[11px] font-mono text-gh-heading">Glory Hole Statistics</button>
         </div>
 
-        <!-- Dedicated HOLES DEFEATED Row -->
-        <div class="bg-gh-bg border border-gh-border rounded-lg px-3 py-2 flex items-center justify-between text-xs font-mono">
-          <span class="font-bold text-gh-heading tracking-wide">COCKS FINISHED</span>
-          <span id="holes-defeated-value" class="px-2.5 py-0.5 rounded bg-gh-purple/20 border border-gh-purple/40 text-gh-purple font-bold">0</span>
-        </div>
-
-        <!-- Combined Settings (hidden after lock) -->
-        <div id="prelock-settings" class="bg-gh-bg border border-gh-border rounded-lg px-3 py-2 space-y-3">
+        <!-- Session Settings (swapped up) -->
+        <div id="prelock-settings" class="relative bg-gh-bg border border-gh-border rounded-lg px-3 py-2 space-y-2">
           <div class="text-xs font-mono font-bold text-gh-heading">SESSION SETTINGS</div>
-          <div>
+          <div id="session-time-row">
             <div class="text-[11px] font-mono text-gh-muted mb-1">SESSION TIME</div>
             <select id="session-time-select" onchange="dispatchAction({ type: 'SET_SESSION_TIME', value: this.value })" class="w-full px-2 py-1 rounded bg-gh-card border border-gh-border text-xs font-mono text-gh-heading">
               <option value="">Click to select</option>
@@ -890,7 +908,7 @@
               <option value="0">Trapped (no limit)</option>
             </select>
           </div>
-          <div>
+          <div id="goal-row">
             <div class="text-[11px] font-mono text-gh-muted mb-1">GOAL</div>
             <select id="goal-amount" onchange="dispatchAction({ type: 'SET_GOAL', value: this.value })" class="w-full px-2 py-1 rounded bg-gh-card border border-gh-border text-xs font-mono text-gh-heading" style="max-height:120px;">
               <option value="">Click to select</option>
@@ -899,6 +917,11 @@
               <option value="999">40+</option>
             </select>
           </div>
+          <details class="group relative">
+            <summary class="cursor-pointer text-[11px] font-mono text-gh-muted list-none flex items-center justify-between py-1">
+              More settings <span class="group-open:rotate-180 transition-transform">▲</span>
+            </summary>
+            <div id="more-settings-content" class="absolute bottom-full left-0 right-0 mb-1 bg-gh-bg border border-gh-border rounded-lg p-3 space-y-3 shadow-xl z-30 max-h-64 overflow-y-auto">
           <div>
             <div class="text-[11px] font-mono text-gh-muted mb-1">CURRENCY</div>
             <select id="currency-select" onchange="dispatchAction({ type: 'SET_CURRENCY', value: this.value })" class="w-full px-2 py-1 rounded bg-gh-card border border-gh-border text-xs font-mono text-gh-heading"></select>
@@ -926,19 +949,36 @@
           <div>
             <div class="text-[11px] font-mono text-gh-heading mb-1">ADVANCED</div>
             <label class="flex items-center gap-2 text-[11px] font-mono text-gh-muted cursor-pointer select-none">
+              <input id="large-loads-toggle" type="checkbox" class="accent-[#58a6ff]" onchange="dispatchAction({ type: 'SET_LARGE_LOADS', value: this.checked })" />
+              Large Loads mod
+            </label>
+            <label class="flex items-center gap-2 text-[11px] font-mono text-gh-muted cursor-pointer select-none mt-1">
               <input id="gokkun-toggle" type="checkbox" class="accent-[#58a6ff]" onchange="dispatchAction({ type: 'SET_GOKKUN', value: this.checked })" />
-              Gokkun mode
+              Gokkun mod
             </label>
             <label class="flex items-center gap-2 text-[11px] font-mono text-gh-muted cursor-pointer select-none mt-1">
               <input id="forced-gokkun-toggle" type="checkbox" class="accent-[#58a6ff]" onchange="dispatchAction({ type: 'SET_FORCED_GOKKUN', value: this.checked })" />
-              Forced Gokkun
+              Gokkun (Extreme) mod
             </label>
             <label class="flex items-center gap-2 text-[11px] font-mono text-gh-muted cursor-pointer select-none mt-1">
               <input id="hypno-mode-toggle" type="checkbox" class="accent-[#58a6ff]" onchange="toggleHypnoMode(this.checked)" />
-              Hypno Mode
+              Hypno mod
             </label>
           </div>
+            </div>
+          </details>
         </div>
+
+        <!-- Cocks Finished (swapped down) -->
+        <div class="bg-gh-bg border border-gh-border rounded-lg px-3 py-2 flex items-center justify-between text-xs font-mono">
+          <span class="font-bold text-gh-heading tracking-wide">COCKS FINISHED</span>
+          <span id="holes-defeated-value" class="px-2.5 py-0.5 rounded bg-gh-purple/20 border border-gh-purple/40 text-gh-purple font-bold">0</span>
+        </div>
+
+        <!-- Export Glory Hole Card -->
+        <button onclick="openExportCard()" class="w-full bg-gh-bg border border-gh-border rounded-lg px-3 py-2 text-xs font-mono text-gh-heading hover:border-yellow-500 hover:bg-yellow-500/10 transition">
+          Export Glory Hole Card
+        </button>
       </div>
 
       <!-- PLAYER ATTACK DECK -->
@@ -1003,7 +1043,7 @@
       </div>
 
       <!-- GM CONTROL PANEL -->
-      <div id="gm-control-card" class="fixed z-40 w-[520px] max-w-[92vw] bg-gh-card border border-gh-border rounded-xl p-4 space-y-4 shadow-2xl" style="bottom:20px;right:20px;">
+      <div id="gm-control-card" class="fixed z-40 w-[520px] max-w-[92vw] bg-gh-card border border-gh-border rounded-xl p-4 space-y-3 shadow-2xl" style="bottom:20px;right:20px;height:auto;">
         <div id="gm-drag-handle" class="flex items-center justify-between border-b border-gh-border pb-2.5 cursor-move">
           <div>
             <h3 class="text-sm font-bold text-gh-heading">GM Screen</h3>
@@ -1286,6 +1326,197 @@ const ICON_ASS_CUM = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAGQAAABkCAYA
       toastTimer = setTimeout(() => banner.classList.add('hidden'), 3200);
     }
 
+    function openExportCard() {
+      const ov = document.getElementById('export-card-overlay');
+      if (!ov) { console.error('export overlay missing'); return; }
+      const linkBox = document.getElementById('export-link-box');
+      const copyBtn = document.getElementById('export-copy-btn');
+      const cancelBtn = document.getElementById('export-cancel-btn');
+      const submitBtn = document.getElementById('export-submit-btn');
+      if (linkBox) { linkBox.value = ''; linkBox.style.display = 'none'; }
+      if (copyBtn) copyBtn.style.display = 'none';
+      if (cancelBtn) { cancelBtn.textContent = 'Cancel'; cancelBtn.className = 'px-4 py-2 rounded border border-gh-border text-gh-muted hover:text-gh-heading'; }
+      if (submitBtn) { submitBtn.disabled = false; submitBtn.className = 'px-4 py-2 rounded bg-yellow-600 text-white font-bold'; }
+      const d = gameState.details || {};
+      document.getElementById('export-name').textContent = gameState.characterName || '—';
+      document.getElementById('export-race').textContent = d.race || '—';
+      document.getElementById('export-height').textContent = d.height || '—';
+      document.getElementById('export-weight').textContent = d.weight ? d.weight + ' lbs' : '—';
+      document.getElementById('export-eyes').textContent = d.eyes || '—';
+      document.getElementById('export-hair').textContent = d.hair || '—';
+      document.getElementById('export-bust').textContent = d.bust || '—';
+      document.getElementById('export-sta').textContent = gameState.coreStats?.stamina || 0;
+      document.getElementById('export-foc').textContent = gameState.coreStats?.focus || 0;
+      document.getElementById('export-weak').textContent = gameState.weakness || '—';
+      document.getElementById('export-perk').textContent = gameState.perk || '—';
+      const specs = gameState.specialties || {};
+      document.getElementById('export-specs').innerHTML = ['oral','handjob','anal'].map(k => `${k}: ${specs[k] || 0}`).join(' · ');
+      const inv = gameState.inventory || {};
+      const invItems = Object.keys(inv).filter(k => inv[k] > 0).map(k => {
+        const item = SHOP_ITEMS.find(i => i.id === k);
+        return item ? item.name : k;
+      });
+      document.getElementById('export-inv').textContent = invItems.length ? invItems.join(', ') : 'None';
+      const port = document.getElementById('char-portrait');
+      const expPort = document.getElementById('export-portrait');
+      if (port && port.src && !port.classList.contains('hidden')) expPort.src = port.src;
+      else expPort.src = '';
+      const lt = gameState.lifetime || {};
+      const stats = [
+        ['Cocks Finished', lt.cocksFinished || 0],
+        ['Semen Swallowed', (lt.semenSwallowed || 0).toFixed(1) + ' fl oz'],
+        ['Semen Anally', (lt.semenAnal || 0).toFixed(1) + ' fl oz'],
+        ['Semen Vaginally', (lt.semenVaginal || 0).toFixed(1) + ' fl oz'],
+        ['Tips ($)', lt.tips || 0]
+      ];
+      document.getElementById('export-stats').innerHTML = stats.map(([k,v]) => `<div class="flex justify-between"><span>${k}</span><span class="text-gh-heading">${v}</span></div>`).join('');
+      ov.style.setProperty('display', 'flex', 'important');
+      ov.style.setProperty('opacity', '1', 'important');
+      ov.style.setProperty('visibility', 'visible', 'important');
+    }
+
+    function closeExportCard() {
+      const ov = document.getElementById('export-card-overlay');
+      if (ov) {
+        ov.style.setProperty('display', 'none', 'important');
+      }
+    }
+
+    function submitExportCard() {
+      const canvas = document.getElementById('export-canvas');
+      if (!canvas) return;
+      const ctx = canvas.getContext('2d');
+      const w = canvas.width, h = canvas.height;
+      ctx.fillStyle = '#0d1117';
+      ctx.fillRect(0, 0, w, h);
+      ctx.strokeStyle = '#30363d';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(10, 10, w-20, h-20);
+      ctx.fillStyle = '#f0f6fc';
+      ctx.font = 'bold 28px "JetBrains Mono", monospace';
+      ctx.fillText("King's Collection", 40, 60);
+      ctx.font = '16px "JetBrains Mono", monospace';
+      ctx.fillStyle = '#8b949e';
+      const flist = document.getElementById('export-flist')?.value || '';
+      ctx.fillText('/c/' + flist, 40, 90);
+      const d = gameState.details || {};
+      const lines = [
+        ['Name', gameState.characterName || '—'],
+        ['Race', d.race || '—'],
+        ['Height', d.height || '—'],
+        ['Weight', d.weight ? d.weight + ' lbs' : '—'],
+        ['Eyes', d.eyes || '—'],
+        ['Hair', d.hair || '—'],
+        ['Bust', d.bust || '—'],
+        ['STA', gameState.coreStats?.stamina || 0],
+        ['FOC', gameState.coreStats?.focus || 0],
+        ['Weakness', gameState.weakness || '—'],
+        ['Perk', gameState.perk || '—']
+      ];
+      ctx.fillStyle = '#c9d1d9';
+      ctx.font = '14px "JetBrains Mono", monospace';
+      lines.forEach((ln, i) => {
+        ctx.fillText(ln[0] + ':', 40, 140 + i * 28);
+        ctx.fillStyle = '#8b949e';
+        ctx.fillText(String(ln[1]), 160, 140 + i * 28);
+        ctx.fillStyle = '#c9d1d9';
+      });
+      ctx.fillStyle = '#d4a017';
+      ctx.font = 'bold 18px "JetBrains Mono", monospace';
+      ctx.fillText('Glory Hole Stats', 420, 140);
+      ctx.font = '13px "JetBrains Mono", monospace';
+      ctx.fillStyle = '#8b949e';
+      const lt = gameState.lifetime || {};
+      const sLines = [
+        'Cocks: ' + (lt.cocksFinished || 0),
+        'Swallowed: ' + (lt.semenSwallowed || 0).toFixed(1) + ' oz',
+        'Anal: ' + (lt.semenAnal || 0).toFixed(1) + ' oz',
+        'Vaginal: ' + (lt.semenVaginal || 0).toFixed(1) + ' oz'
+      ];
+      sLines.forEach((s, i) => ctx.fillText(s, 420, 180 + i * 24));
+      const dataUrl = canvas.toDataURL('image/png');
+      const link = document.createElement('a');
+      link.download = 'gloryhole-card.png';
+      link.href = dataUrl;
+      link.click();
+      canvas.toBlob(blob => {
+        const url = URL.createObjectURL(blob);
+        window.open(url, '_blank');
+        const linkBox = document.getElementById('export-link-box');
+        const copyBtn = document.getElementById('export-copy-btn');
+        if (linkBox) { linkBox.value = url; linkBox.style.display = ''; }
+        if (copyBtn) copyBtn.style.display = '';
+      });
+      const cancelBtn = document.getElementById('export-cancel-btn');
+      const submitBtn = document.getElementById('export-submit-btn');
+      if (cancelBtn) { cancelBtn.textContent = 'Close'; cancelBtn.className = 'px-4 py-2 rounded bg-yellow-600 text-white font-bold'; }
+      if (submitBtn) { submitBtn.disabled = true; submitBtn.className = 'px-4 py-2 rounded bg-gray-600 text-gray-400 font-bold cursor-not-allowed'; }
+      showToast('Card exported — link ready to copy');
+    }
+
+    function formatHeight(el) {
+      const digits = el.value.replace(/\D/g, '').slice(0, 4);
+      if (digits.length <= 2) {
+        el.value = digits;
+      } else {
+        const feet = digits.slice(0, -2);
+        const inches = digits.slice(-2);
+        el.value = feet + "'" + inches + '"';
+      }
+    }
+
+    function collapseSessionSettings() {
+      const more = document.getElementById('more-settings-content');
+      const time = document.getElementById('session-time-row');
+      const goal = document.getElementById('goal-row');
+      if (more && time && goal) {
+        more.prepend(goal);
+        more.prepend(time);
+      }
+      const details = document.querySelector('#prelock-settings details');
+      if (details) {
+        details.open = false;
+        details.querySelector('summary').style.pointerEvents = 'none';
+        details.querySelector('summary').style.opacity = '0.4';
+      }
+    }
+
+    function expandSessionSettings() {
+      const settings = document.getElementById('prelock-settings');
+      const details = settings?.querySelector('details');
+      const time = document.getElementById('session-time-row');
+      const goal = document.getElementById('goal-row');
+      if (settings && details && time && goal) {
+        details.before(goal);
+        details.before(time);
+      }
+      if (details) {
+        details.querySelector('summary').style.pointerEvents = '';
+        details.querySelector('summary').style.opacity = '';
+      }
+    }
+
+    function showTipRain(amount, currency) {
+      const chamber = document.getElementById('chamber-svg') || document.querySelector('svg');
+      if (!chamber) return;
+      const overlay = document.createElement('div');
+      overlay.style.cssText = 'position:absolute;inset:0;pointer-events:none;z-index:50;overflow:hidden;';
+      const parent = chamber.parentElement;
+      parent.style.position = 'relative';
+      parent.appendChild(overlay);
+      const label = document.createElement('div');
+      label.textContent = `+${amount} ${currency}`;
+      label.style.cssText = 'position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);font-size:28px;font-weight:bold;color:#d4af37;text-shadow:0 0 12px #000;z-index:51;';
+      overlay.appendChild(label);
+      for (let i = 0; i < 12; i++) {
+        const bill = document.createElement('div');
+        bill.textContent = currency;
+        bill.style.cssText = `position:absolute;top:-20px;left:${Math.random()*90}%;font-size:${14+Math.random()*10}px;color:#d4af37;animation:tipFall 1.5s ease-in forwards;animation-delay:${Math.random()*0.4}s;`;
+        overlay.appendChild(bill);
+      }
+      setTimeout(() => overlay.remove(), 1600);
+    }
+
     function showLoseScreen() {
       const goal = parseInt(gameState.sessionGoal) || 0;
       const finished = gameState.sessionCocks || 0;
@@ -1314,28 +1545,30 @@ const ICON_ASS_CUM = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAGQAAABkCAYA
       gameState.sessionEnded = false;
       const rules = document.getElementById('rules-overlay');
       if (rules) rules.classList.remove('hidden');
+      expandSessionSettings();
       renderAll();
     }
 
     const SHOP_ITEMS = [
-      { id: 'fertility_oil', name: 'Fertility oil', price: 45, charges: 5, icon: 'imagine_images/b2eb7c95-2cc8-4161-8ba0-acd411d210e3.jpg', desc: 'Next Mug Milk fills 1.5×' },
-      { id: 'slip_oil', name: 'Slip oil', price: 40, charges: 5, icon: 'imagine_images/264b73c7-4070-465a-967d-1ed01f10fb42.jpg', desc: 'Next oral/handjob +1 dmg, ignore 1 recoil' },
-      { id: 'sensitivity_oil', name: 'Sensitivity oil', price: 50, charges: 5, icon: 'imagine_images/f24a464b-229e-454c-9eb3-d1a204e27723.jpg', desc: 'Target +2 dmg, +15% finish below 5 HP' },
-      { id: 'lube', name: 'Lube', price: 35, charges: 5, icon: 'imagine_images/787408f6-a6e9-407c-83c0-88e2f4a1c1c5.jpg', desc: '−1 stamina dmg from anal/vag for 3 turns' },
-      { id: 'condom', name: 'Condom', price: 80, icon: 'imagine_images/1956e8b8-8465-497b-adf4-4aef33fffecd.jpg', desc: 'Next penetration: no stamina damage' },
-      { id: 'mouth_spray', name: 'Mouth spray', price: 70, icon: 'imagine_images/bd5c8861-5584-4868-be03-4608925dc963.jpg', desc: 'Next oral +2 dmg, ignore first recoil' },
-      { id: 'stamina_tonic', name: 'Stamina tonic', price: 90, icon: 'imagine_images/269ae4fe-49f6-4b37-9515-05d3ca76d9c1.jpg', desc: 'Restore 10 stamina' },
-      { id: 'choker', name: 'Choker', price: 100, icon: 'imagine_images/4a42f233-4fb7-4618-ba3a-3eb750373dda.jpg', desc: '+1 to next FOCUS crit roll' },
-      { id: 'long_gloves', name: 'Long gloves', price: 65, icon: '🧤', desc: 'Handjobs +1 dmg, no secret finish' },
-      { id: 'hypno_blocker', name: 'Hypno blocker', price: 75, icon: '🧿', desc: 'Negate next Hypno level increase' },
-      { id: 'cleanup_towel', name: 'Cleanup towel', price: 55, icon: '🧻', desc: 'Remove one status debuff' },
-      { id: 'tip_jar', name: 'Tip jar', price: 60, icon: '🫙', desc: 'Double tips from next finish' },
-      { id: 'gape_gone', name: 'Gape-B-Gone', price: 70, charges: 5, icon: '💊', desc: 'Remove Gaped debuff and reset counter' },
-      { id: 'bullet_vibe', name: 'Bullet vibe', price: 85, icon: '🔘', desc: '1 movement: 1d6, 4+ = +1 dmg, take 2 stam' },
-      { id: 'remote_plug', name: 'Remote plug', price: 95, icon: '📡', desc: 'On finish: 1d4, 4 = −1 stam, 1 = +1 FOCUS' },
-      { id: 'suction_dildo', name: 'Suction dildo', price: 70, icon: '🍆', desc: 'Self-use toy' },
-      { id: 'nipple_clamps', name: 'Nipple clamps', price: 75, icon: '🔗', desc: 'Oral/titjob +1 dmg, penetration +1 stam dmg' },
-      { id: 'heavy_wand', name: 'Heavy wand', price: 110, icon: '🪄', desc: '2 movements: 1d8 heal, gain Aroused' }
+      { id: 'fertility_oil', name: 'Fertility oil', price: 45, charges: 5, icon: '🧴', slot: 'oil', desc: 'Next Mug Milk fills 1.5×' },
+      { id: 'slip_oil', name: 'Slip oil', price: 40, charges: 5, icon: '💧', slot: 'oil', desc: 'Next oral/handjob +1 dmg, ignore 1 recoil' },
+      { id: 'sensitivity_oil', name: 'Sensitivity oil', price: 50, charges: 5, icon: '✨', slot: 'oil', desc: 'Target +2 dmg, +15% finish below 5 HP' },
+      { id: 'lube', name: 'Lube', price: 35, charges: 5, icon: '🫙', slot: 'oil', desc: '−1 stamina dmg from anal/vag for 3 turns' },
+      { id: 'condom', name: 'Condom', price: 80, icon: '🛡️', slot: 'accessory', desc: 'Next penetration: no stamina damage' },
+      { id: 'mouth_spray', name: 'Mouth spray', price: 70, icon: '💨', slot: 'accessory', desc: 'Next oral +2 dmg, ignore first recoil' },
+      { id: 'stamina_tonic', name: 'Stamina tonic', price: 90, icon: '🧪', slot: 'oil', desc: 'Restore 10 stamina' },
+      { id: 'choker', name: 'Choker', price: 100, icon: '📿', slot: 'accessory', desc: '+1 to next FOCUS crit roll' },
+      { id: 'long_gloves', name: 'Long gloves', price: 65, icon: '🧤', slot: 'accessory', desc: 'Handjobs +1 dmg, no secret finish' },
+      { id: 'hypno_blocker', name: 'Hypno blocker', price: 75, icon: '🧿', slot: 'accessory', desc: 'Negate next Hypno level increase' },
+      { id: 'cleanup_towel', name: 'Cleanup towel', price: 55, icon: '🧻', slot: 'accessory', desc: 'Remove one status debuff' },
+      { id: 'tip_jar', name: 'Tip jar', price: 60, icon: '💰', slot: 'accessory', desc: 'Double tips from next finish' },
+      { id: 'gape_gone', name: 'Gape-B-Gone', price: 70, charges: 5, icon: '💊', slot: 'oil', desc: 'Remove Gaped debuff and reset counter' },
+      { id: 'bullet_vibe', name: 'Bullet vibe', price: 85, icon: '🔘', slot: 'toy', handsFree: true, desc: '1 movement: 1d6, 4+ = +1 dmg, take 2 stam' },
+      { id: 'remote_plug', name: 'Remote plug', price: 95, icon: '📡', slot: 'toy', handsFree: true, desc: 'On finish: 1d4, 4 = −1 stam, 1 = +1 FOCUS' },
+      { id: 'suction_dildo', name: 'Suction dildo', price: 70, icon: '🍆', slot: 'toy', handsFree: false, desc: 'Self-use toy' },
+      { id: 'nipple_clamps', name: 'Nipple clamps', price: 75, icon: '🔗', slot: 'toy', handsFree: true, desc: 'Oral/titjob +1 dmg, penetration +1 stam dmg' },
+      { id: 'heavy_wand', name: 'Heavy wand', price: 110, icon: '🪄', slot: 'toy', handsFree: false, desc: '2 movements: 1d8 heal, gain Aroused' },
+      { id: 'anal_beads', name: 'Anal beads', price: 80, icon: '📿', slot: 'toy', handsFree: true, desc: 'Anal +1 dmg, chance to reduce gape buildup' }
     ];
 
     function openShop() {
@@ -1357,6 +1590,7 @@ const ICON_ASS_CUM = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAGQAAABkCAYA
       if (overlay) overlay.classList.add('hidden');
       const rules = document.getElementById('rules-overlay');
       if (rules) rules.classList.remove('hidden');
+      expandSessionSettings();
       addLog('SESSION', 'Session ended. Rules shown for next run.', 'text-gh-purple');
       renderAll();
     }
@@ -1381,6 +1615,101 @@ const ICON_ASS_CUM = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAGQAAABkCAYA
     function closeInventory() {
       const overlay = document.getElementById('inventory-overlay');
       if (overlay) overlay.classList.add('hidden');
+    }
+
+    function renderEquippedItems() {
+      const layer = document.getElementById('equipped-layer');
+      const bar = document.getElementById('equipped-bar');
+      if (!layer || !bar) return;
+      const inv = gameState.inventory || {};
+      const slots = gameState.equipSlots || {};
+      const onField = Object.keys(inv).filter(id => inv[id] > 0 && !Object.values(slots).includes(id));
+      const items = onField.map(id => SHOP_ITEMS.find(i => i.id === id)).filter(Boolean);
+      if (!items.length) { layer.innerHTML = ''; bar.innerHTML = ''; }
+      else {
+        const positions = [
+          { left: '40%', top: '45%' }, { left: '55%', top: '55%' },
+          { left: '45%', top: '60%' }, { left: '50%', top: '50%', transform: 'translateX(-50%)' },
+          { left: '35%', top: '55%' }
+        ];
+        layer.innerHTML = items.slice(0, 5).map((item, idx) => {
+          const pos = positions[idx] || positions[0];
+          const style = Object.entries(pos).map(([k,v]) => `${k}:${v}`).join(';');
+          return `<div class="equipped-icon absolute pointer-events-auto w-10 h-10 rounded-full border-2 border-gray-500 flex items-center justify-center cursor-pointer transition-all hover:border-green-400 hover:shadow-[0_0_8px_rgba(74,222,128,0.5)]" style="${style};background:rgba(0,0,0,0.6);" data-item="${item.id}" onmouseenter="highlightEquipped('${item.id}')" onmouseleave="highlightEquipped(null)" onclick="selectForSlot('${item.id}')">
+            <span class="text-lg">${item.icon || '📦'}</span>
+          </div>`;
+        }).join('');
+        bar.innerHTML = items.slice(0, 5).map(item => 
+          `<div class="equipped-bar-item w-8 h-8 rounded-full border border-gray-600 bg-gray-800 flex items-center justify-center cursor-pointer transition-all hover:border-green-400" data-item="${item.id}" onmouseenter="highlightEquipped('${item.id}')" onmouseleave="highlightEquipped(null)" onclick="selectForSlot('${item.id}')">
+            <span class="text-sm">${item.icon || '📦'}</span>
+          </div>`
+        ).join('');
+      }
+      document.querySelectorAll('.equip-slot').forEach(slot => {
+        const slotId = slot.dataset.slot;
+        const itemId = slots[slotId];
+        const item = itemId ? SHOP_ITEMS.find(i => i.id === itemId) : null;
+        slot.innerHTML = item ? `<span class="text-sm">${item.icon}</span>` : slot.title === 'Toy 2' || slot.title === 'Toy 3' ? '•' : (slotId === 'accessory' ? 'A' : slotId === 'oil' ? 'L' : 'T');
+        slot.classList.toggle('border-green-400', !!item);
+        slot.classList.toggle('bg-green-900/30', !!item);
+      });
+      updateEquipSelectionVisual();
+    }
+
+    function selectForSlot(id) {
+      gameState.selectedForEquip = gameState.selectedForEquip === id ? null : id;
+      updateEquipSelectionVisual();
+    }
+
+    function updateEquipSelectionVisual() {
+      const sel = gameState.selectedForEquip;
+      document.querySelectorAll('.equipped-icon, .equipped-bar-item').forEach(el => {
+        const isSel = el.dataset.item === sel;
+        el.classList.toggle('border-green-400', isSel);
+        el.classList.toggle('shadow-[0_0_12px_rgba(74,222,128,0.8)]', isSel);
+        el.classList.toggle('ring-2', isSel);
+        el.classList.toggle('ring-green-400', isSel);
+        el.classList.toggle('bg-green-900/40', isSel);
+      });
+      document.querySelectorAll('.equip-slot').forEach(s => {
+        const item = sel ? SHOP_ITEMS.find(i => i.id === sel) : null;
+        const matches = item && (s.dataset.slot === item.slot || (item.handsFree && (s.dataset.slot === 'toy2' || s.dataset.slot === 'toy3')));
+        s.classList.toggle('ring-2', !!matches);
+        s.classList.toggle('ring-green-300', !!matches);
+      });
+    }
+
+    function equipToSlot(slotId) {
+      if (!gameState.selectedForEquip) return;
+      const item = SHOP_ITEMS.find(i => i.id === gameState.selectedForEquip);
+      if (!item) return;
+      const valid = slotId === item.slot || (item.handsFree && (slotId === 'toy2' || slotId === 'toy3'));
+      if (!valid) { showToast('Wrong slot type'); return; }
+      if (!gameState.equipSlots) gameState.equipSlots = {};
+      gameState.equipSlots[slotId] = gameState.selectedForEquip;
+      gameState.selectedForEquip = null;
+      renderEquippedItems();
+      showToast(`Equipped ${item.name}`);
+    }
+
+    function highlightEquipped(id) {
+      document.querySelectorAll('.equipped-icon, .equipped-bar-item').forEach(el => {
+        if (el.dataset.item === id) {
+          el.classList.add('ring-2', 'ring-yellow-300');
+        } else {
+          el.classList.remove('ring-2', 'ring-yellow-300');
+        }
+      });
+    }
+
+    function selectEquipped(id) {
+      if (gameState.equippedItem === id) {
+        gameState.equippedItem = null;
+      } else {
+        gameState.equippedItem = id;
+      }
+      renderEquippedItems();
+      renderInventory();
     }
 
     function renderInventory() {
@@ -1612,6 +1941,34 @@ const ICON_ASS_CUM = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAGQAAABkCAYA
         }, 30000);
       }
     }
+
+    window.clickCondom = function() {
+      const condom = document.getElementById('rare-condom');
+      if (condom) condom.style.display = 'none';
+      const overlay = document.createElement('div');
+      overlay.id = 'condom-overlay';
+      overlay.style.cssText = 'position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);background:#161b22;border:1px solid #30363d;border-radius:8px;padding:16px;z-index:100;text-align:center;max-width:200px;';
+      const name = gameState.characterName || 'Player';
+      overlay.innerHTML = `<div style="font-size:12px;color:#c9d1d9;margin-bottom:12px;">Ick! Something left this smelly, bloated condom!</div>
+        <button onclick="swallowCondom()" style="display:block;width:100%;margin-bottom:6px;padding:6px;background:#3fb950;color:#000;border:none;border-radius:4px;cursor:pointer;font-size:11px;">Swallow the contents</button>
+        <button onclick="ignoreCondom()" style="display:block;width:100%;padding:6px;background:#30363d;color:#c9d1d9;border:none;border-radius:4px;cursor:pointer;font-size:11px;">Leave alone!</button>`;
+      document.body.appendChild(overlay);
+    };
+
+    window.swallowCondom = function() {
+      const overlay = document.getElementById('condom-overlay');
+      if (overlay) overlay.remove();
+      const name = gameState.characterName || 'Player';
+      if (!gameState.lifetime) gameState.lifetime = {};
+      gameState.lifetime.tips = (gameState.lifetime.tips || 0) + 50;
+      addLog('TIPS', `${name} has received $50 that was wrapped up in the bottom of the bloated cum-condom.`, 'text-gh-green');
+      showToast('+$50 from the condom!');
+    };
+
+    window.ignoreCondom = function() {
+      const overlay = document.getElementById('condom-overlay');
+      if (overlay) overlay.remove();
+    };
 
     function setRoomTheme(theme) {
       const t = theme || 'default';
@@ -1849,6 +2206,9 @@ const ICON_ASS_CUM = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAGQAAABkCAYA
       const after = before - amount;
       const overflow = after < 0 ? Math.abs(after) : 0;
       gameState.playerStats.currentStamina = Math.max(0, after);
+      gameState.staminaDamageThisTurn = (gameState.staminaDamageThisTurn || 0) + amount;
+      if (!gameState.damageSourcesThisTurn) gameState.damageSourcesThisTurn = [];
+      gameState.damageSourcesThisTurn.push({ amount, source: sourceLabel, subId });
       addLog('STAMINA', `-${amount} Stamina from ${sourceLabel} (${gameState.playerStats.currentStamina}/${getMaxStamina()} left).`, 'text-gh-orange');
 
       const hasSoftPen = gameState.attacks.some(a => a.subId === 'soft_tail' || a.subId === 'soft_body');
@@ -1889,12 +2249,12 @@ const ICON_ASS_CUM = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAGQAAABkCAYA
       if (!d.aroused && !d.horny) {
         const roll = Math.floor(Math.random() * 100) + 1;
         const dc = [38, 45, 60, 75][Math.min(3, d.arousedFails || 0)];
-        if (roll >= dc || dc === 100) { d.aroused = 1; d.arousedTurns = 0; addLog('STATUS', `${name} is aroused.`, 'text-gh-red'); }
+        if (roll >= dc || dc === 100) { d.aroused = 1; d.arousedTurns = 0; gameState.newStatusThisTurn = 'aroused'; addLog('STATUS', `${name} is aroused.`, 'text-gh-red'); }
         else d.arousedFails = (d.arousedFails || 0) + 1;
       } else if (d.aroused && !d.horny && d.arousedTurns >= 1) {
         const roll = Math.floor(Math.random() * 100) + 1;
         const dc = [45, 60, 75][Math.min(2, d.hornyFails || 0)];
-        if (roll >= dc || dc === 100) { d.horny = 1; d.aroused = 0; addLog('STATUS', `${name} is horny.`, 'text-gh-red'); }
+        if (roll >= dc || dc === 100) { d.horny = 1; d.aroused = 0; gameState.newStatusThisTurn = 'horny'; addLog('STATUS', `${name} is horny.`, 'text-gh-red'); }
         else d.hornyFails = (d.hornyFails || 0) + 1;
       }
       if (d.aroused) d.arousedTurns = (d.arousedTurns || 0) + 1;
@@ -2519,9 +2879,13 @@ ${recent || '[color=gray]No recent events[/color]'}`;
       if (mode === 'cavalry') shot = +(13.5 + Math.random() * 2.5).toFixed(1);
       else if (mode === 'hounds') shot = +(1.5 + Math.random() * 1.5).toFixed(1);
       else shot = +(1.5 + Math.random() * 0.5).toFixed(1);
+      if (gameState.bucketPlaced === op.id) shot = +(shot * 1.5).toFixed(1);
       if (gameState.hyper) {
         const hyperMult = { standard: 3, prismatic: 3, blacked: 4, bleached: 4, orc: 4, goblin: 4, hounds: 4, cavalry: 3 };
         shot = +(shot * (hyperMult[mode] || 3)).toFixed(1);
+      }
+      if (gameState.largeLoads) {
+        shot = +(shot * 3).toFixed(1);
       }
       const rank = (gameState.ranks && gameState.ranks[atk.type]) || 0;
       const rankBonus = rank >= 3 ? 3 : rank >= 2 ? 2 : rank >= 1 ? 1 : 0;
@@ -2573,6 +2937,8 @@ ${recent || '[color=gray]No recent events[/color]'}`;
         if (Math.random() < Math.min(0.9, chance)) {
           if (!gameState.debuffs) gameState.debuffs = {};
           gameState.debuffs.cumDrunk = true;
+          gameState.newStatusThisTurn = 'cumDrunk';
+          queueOverlay('status', { status: 'Cum-Drunk', message: 'MORE CUM! GIVE ME MORE CUM!' });
         }
       }
       if (!gameState.gokkun && !gameState.forcedGokkun && Math.random() < 0.13 && atk.type === 'bite') {
@@ -2583,10 +2949,11 @@ ${recent || '[color=gray]No recent events[/color]'}`;
         gameState.longestDeepthroat = Math.max(gameState.longestDeepthroat || 0, dur);
         addLog('FORCE', `He grabs you and forces you down on ${op.label} for <span style="color:#d4af37;font-family:JetBrains Mono">${dur}s</span>!`, 'text-gh-red');
       }
-      if (!gameState.character.addicted && !/tit/i.test(atk.subLabel || '') && Math.random() < 0.2) {
+      if (!gameState.debuffs?.addicted && !/tit/i.test(atk.subLabel || '') && (gameState.character.cumTaken || 0) >= 5 && Math.random() < 0.1) {
         if (!gameState.debuffs) gameState.debuffs = {};
         gameState.debuffs.addicted = true;
         addLog('STATUS', `${gameState.character?.name || 'Player'} is addicted.`, 'text-gh-red');
+        queueOverlay('status', { status: 'Addicted', message: 'I love coooock!' });
       }
       const verb = kind === 'swallow' ? 'swallowed' : 'kept inside';
       addLog('CUM', `${atk.subLabel || atk.type} on ${op.label}.`, 'text-[#f778ba]');
@@ -2624,6 +2991,7 @@ ${recent || '[color=gray]No recent events[/color]'}`;
     }
 
     function resolveSingleAttack(atk) {
+      if (atk.type === 'equip') return;
       if (!atk.rolled) {
         const baseRoll = Math.floor(Math.random() * atk.die) + 1;
         const modBonus = atk.mod || 0;
@@ -2659,6 +3027,10 @@ ${recent || '[color=gray]No recent events[/color]'}`;
       }
       if (eq === 'long_gloves' && atk.type === 'claws') totalDmg += 1;
       if (eq === 'nipple_clamps' && atk.type === 'bite') totalDmg += 1;
+      if (gameState.stoolPlaced === atk.openingId) {
+        totalDmg += 1;
+        rollBreakdown += '+1(stool)';
+      }
       atk.result = totalDmg;
 
       // Mug milk secret fourth: spill 1d10 onto the paired center hole
@@ -2740,11 +3112,17 @@ ${recent || '[color=gray]No recent events[/color]'}`;
         // Gape tracking
         if (atk.type === 'tail' && (atk.subId === 'hard_anal' || atk.subId === 'slow_anal')) {
           gameState.playerStats.gapeAnal = (gameState.playerStats.gapeAnal || 0) + totalDmg;
-          if (gameState.playerStats.gapeAnal >= 30) gameState.playerStats.gapedAnal = true;
+          if (gameState.playerStats.gapeAnal >= 30) {
+            gameState.playerStats.gapedAnal = true;
+            gameState.playerStats.gapedAnalTurns = 4;
+          }
         }
         if (atk.type === 'tail' && (atk.subId === 'hard_vag' || atk.subId === 'soft_vag')) {
           gameState.playerStats.gapeVag = (gameState.playerStats.gapeVag || 0) + totalDmg;
-          if (gameState.playerStats.gapeVag >= 30) gameState.playerStats.gapedVag = true;
+          if (gameState.playerStats.gapeVag >= 30) {
+            gameState.playerStats.gapedVag = true;
+            gameState.playerStats.gapedVagTurns = 4;
+          }
         }
         if (op.hp === 0) {
           op.active = false;
@@ -2756,7 +3134,9 @@ ${recent || '[color=gray]No recent events[/color]'}`;
           gameState.lifetimeCocks = (gameState.lifetimeCocks || 0) + 1;
           if (!gameState.depletedWalls) gameState.depletedWalls = new Set();
           gameState.depletedWalls.add(op.side);
-          showFinishOverlay();
+          queueOverlay('finish');
+          if (gameState.newStatusThisTurn) queueOverlay('status', { status: gameState.newStatusThisTurn, message: 'Status inflicted!' });
+          queueOverlay('summary');
           awardHoleXp(atk.type);
           if (atk.subId === 'frost_breath') {
             gameState.deepthroatFinishes = (gameState.deepthroatFinishes || 0) + 1;
@@ -2782,6 +3162,7 @@ ${recent || '[color=gray]No recent events[/color]'}`;
           const cur = gameState.currency || '$';
           gameState.wallets[cur] = (gameState.wallets[cur] || 0) + tips;
           addLog('TIPS', `+${tips} ${cur} from ${op.label}.`, 'text-[#d4af37]');
+          showTipRain(tips, cur);
           resolveCumshot(atk, op);
           op.color = null;
           const burstRoll = Math.floor(Math.random() * 20) + 1;
@@ -3090,6 +3471,21 @@ ${recent || '[color=gray]No recent events[/color]'}`;
           AudioFX.playTone(380, 0.05);
           break;
         }
+        case 'ADJUST_WALLET': {
+          if (!gameState.wallets) gameState.wallets = {};
+          const cur = gameState.currency || '$';
+          gameState.wallets[cur] = Math.max(0, (gameState.wallets[cur] || 0) + action.delta);
+          addLog('GM', `Wallet adjusted to ${cur}${gameState.wallets[cur]}.`, 'text-gh-blue');
+          const walletAmt = document.querySelector('#gm-player-mods .font-bold');
+          if (walletAmt) walletAmt.textContent = gameState.wallets[cur];
+          const dropItems = document.querySelectorAll('#gm-player-mods details div div');
+          dropItems.forEach(d => {
+            const spans = d.querySelectorAll('span');
+            if (spans[0]?.textContent === cur && spans[1]) spans[1].textContent = gameState.wallets[cur];
+          });
+          AudioFX.playTone(440, 0.05);
+          break;
+        }
         case 'FINISH_HOLE': {
           const op = gameState.openings.find(o => o.id === action.openingId);
           if (!op || !op.active) return;
@@ -3104,13 +3500,19 @@ ${recent || '[color=gray]No recent events[/color]'}`;
           gameState.lifetimeCocks = (gameState.lifetimeCocks || 0) + 1;
           if (!gameState.depletedWalls) gameState.depletedWalls = new Set();
           gameState.depletedWalls.add(op.side);
-          showFinishOverlay();
+          queueOverlay('finish');
+          if (gameState.newStatusThisTurn) queueOverlay('status', { status: gameState.newStatusThisTurn, message: 'Status inflicted!' });
+          queueOverlay('summary');
           addLog('GM', `Manually finished ${op.label}.`, 'text-gh-red');
           break;
         }
 
         case 'BEGIN_SESSION': {
           gameState.sessionCocks = 0;
+          if (Math.random() < 0.3) {
+            const condom = document.getElementById('rare-condom');
+            if (condom) condom.style.display = '';
+          }
           gameState.holesDefeated = 0;
           gameState.playerStats.currentStamina = getMaxStamina();
           gameState.playerStats.fatigue = 0;
@@ -3124,13 +3526,15 @@ ${recent || '[color=gray]No recent events[/color]'}`;
           gameState.mugMilkFill = 0;
           gameState.semenBreakdown = { swallowed: 0, tits: 0, anal: 0, vaginal: 0, back: 0, ass: 0, thighs: 0, legs: 0, feet: 0, ground: 0, face: 0 };
           addLog('SESSION', 'Session recording began. Stamina restored, debuffs, fatigue, and session counters cleared.', 'text-gh-greenHover');
+          renderAll();
           break;
         }
         case 'NEXT_PLAYER_TURN': {
           // Auto-apply any remaining rolled damage before ending
           const unapplied = gameState.attacks.filter(a => atkIsReadyToApply(a));
           unapplied.forEach(atk => resolveSingleAttack(atk));
-          closeFinishOverlay();
+          // Build turn summary BEFORE clearing state
+          const turnSummary = buildTurnSummary();
           // Add booth time based on longest technique this turn (only on player turns)
           if (gameState.attacks.length) {
             const times = { fill_mug: 3, crushing_bite: 1.5, frost_breath: 1.5, venom_spit: 5, flame_burst: 5, roar_shockwave: 1.5, facefuck: 1.5, heavy_slash: 2, quick_slash: 2, grappling_slam: 2, feint_strike: 2, masturbate: 1, heavy_tail: 1.5 };
@@ -3150,6 +3554,14 @@ ${recent || '[color=gray]No recent events[/color]'}`;
             }
           }
           gameState.round += 1;
+          if (gameState.playerStats.gapedAnalTurns > 0) {
+            gameState.playerStats.gapedAnalTurns--;
+            if (gameState.playerStats.gapedAnalTurns <= 0) gameState.playerStats.gapedAnal = false;
+          }
+          if (gameState.playerStats.gapedVagTurns > 0) {
+            gameState.playerStats.gapedVagTurns--;
+            if (gameState.playerStats.gapedVagTurns <= 0) gameState.playerStats.gapedVag = false;
+          }
           gameState.phase = 'PLAYER_PLAN';
           gameState.attacks = [];
           gameState.depletedWalls = new Set();
@@ -3321,6 +3733,10 @@ ${recent || '[color=gray]No recent events[/color]'}`;
           gameState.hyper = !!action.value;
           break;
         }
+        case 'SET_LARGE_LOADS': {
+          gameState.largeLoads = !!action.value;
+          break;
+        }
         case 'SET_GOKKUN': {
           gameState.gokkun = !!action.value;
           break;
@@ -3412,7 +3828,12 @@ ${recent || '[color=gray]No recent events[/color]'}`;
             }
           }
           gameState.playerStats.locked = !gameState.playerStats.locked;
-          if (gameState.playerStats.locked) gameState.skillUpAlloc = { stamina: 0, focus: 0, bite: 0, claws: 0, tail: 0 };
+          if (gameState.playerStats.locked) {
+            gameState.skillUpAlloc = { stamina: 0, focus: 0, bite: 0, claws: 0, tail: 0 };
+            collapseSessionSettings();
+          } else {
+            expandSessionSettings();
+          }
           addLog('SHEET', gameState.playerStats.locked ? 'Player locked in Character Sheet stats.' : 'Player unlocked Character Sheet stats.', 'text-gh-blue');
           break;
         }
@@ -3488,8 +3909,82 @@ ${recent || '[color=gray]No recent events[/color]'}`;
       dispatchAction({ type: 'REMOVE_ATTACK', attackId: id });
     }
 
+    function equipToy(toyId) {
+      const name = gameState.characterName || 'Player';
+      const toys = {
+        anal_beads: { dmg: 3, text: `${name} shoved the anal beads into her ass! She takes 1d3 damage.` },
+        rotor_vibe: { dmg: 6, text: `${name} attached the rotor and handed the remote off.` },
+        suction_dildo: { dmg: 6, text: `${name} slowly sank down onto the dildo.` }
+      };
+      const toy = toys[toyId];
+      if (!toy) return;
+      if (gameState.attacks.length >= getMaxMovements()) { showToast('No movements left.'); return; }
+      const dmg = Math.floor(Math.random() * toy.dmg) + 1;
+      applyStaminaDamage(dmg, 'toy', toyId);
+      gameState.attacks.push({ id: 'toy-' + Date.now(), type: 'equip', subLabel: toyId, result: dmg + ' stam' });
+      addLog('EQUIP', toy.text, 'text-gh-purple');
+      renderAll();
+    }
+
+    window.selectBucket = function() {
+      if (gameState.phase !== 'PLAYER_PLAN') return;
+      if (gameState.bucketPlaced) { showToast('Bucket already placed.'); return; }
+      gameState.stoolSelected = false;
+      gameState.bucketSelected = !gameState.bucketSelected;
+      const ring = document.getElementById('bucket-select-ring');
+      if (ring) ring.setAttribute('opacity', gameState.bucketSelected ? '1' : '0');
+      const stoolRing = document.getElementById('stool-select-ring');
+      if (stoolRing) stoolRing.setAttribute('opacity', '0');
+      if (gameState.bucketSelected) showToast('Bucket selected — click a hole to equip it.');
+    };
+
+    window.selectStool = function() {
+      if (gameState.phase !== 'PLAYER_PLAN') return;
+      if (gameState.stoolPlaced) { showToast('Stool already placed.'); return; }
+      gameState.bucketSelected = false;
+      gameState.stoolSelected = !gameState.stoolSelected;
+      const ring = document.getElementById('stool-select-ring');
+      if (ring) ring.setAttribute('opacity', gameState.stoolSelected ? '1' : '0');
+      const bucketRing = document.getElementById('bucket-select-ring');
+      if (bucketRing) bucketRing.setAttribute('opacity', '0');
+      if (gameState.stoolSelected) showToast('Stool selected — click a hole to place it.');
+    };
+
+    window.placeEquip = function(openingId, type) {
+      if (gameState.attacks.length >= getMaxMovements()) { showToast('No movements left.'); return; }
+      const op = gameState.openings.find(o => o.id === openingId);
+      if (!op || !op.active) { showToast('Hole must be open.'); return; }
+      if (!gameState.holeEquips) gameState.holeEquips = {};
+      if (!gameState.holeEquips[openingId]) gameState.holeEquips[openingId] = [];
+      if (gameState.holeEquips[openingId].length >= 3) { showToast('All slots full.'); return; }
+      if (type === 'suction_dildo' && !gameState.holeEquips[openingId].includes('stool')) {
+        showToast('Need stool first to equip suction dildo.'); return;
+      }
+      gameState.holeEquips[openingId].push(type);
+      if (type === 'stool') {
+        gameState.stoolPlaced = openingId;
+        gameState.stoolSelected = false;
+        const stool = document.getElementById('stool-group');
+        if (stool) stool.style.display = 'none';
+      } else if (type === 'bucket') {
+        gameState.bucketPlaced = openingId;
+        gameState.bucketSelected = false;
+        const bucket = document.getElementById('bucket-group');
+        if (bucket) bucket.style.display = 'none';
+      }
+      const ring = document.getElementById(type + '-select-ring');
+      if (ring) ring.setAttribute('opacity', '0');
+      gameState.attacks.push({ id: type + '-' + Date.now(), openingId, type: 'equip', subLabel: type, result: 'equipped' });
+      renderAll();
+      showToast(type + ' equipped to ' + op.label + ' (1 movement)');
+    };
+
+    function placeStool(openingId) { placeEquip(openingId, 'stool'); }
+
     function handleHoleClick(openingId) {
       if (gameState.phase !== 'PLAYER_PLAN') return;
+      if (gameState.stoolSelected) { placeEquip(openingId, 'stool'); return; }
+      if (gameState.bucketSelected) { placeEquip(openingId, 'bucket'); return; }
       const onHole = gameState.attacks.filter(a => a.openingId === openingId && !a.rolled);
       const same = onHole.find(a => a.type === appSession.selectedWeapon && (appSession.selectedWeapon !== 'claws' || a.clawSlot === appSession.selectedClawSlot));
       if (same) {
@@ -3582,6 +4077,14 @@ ${recent || '[color=gray]No recent events[/color]'}`;
         const assigned = gameState.attacks.filter(a => a.openingId === op.id);
         const spritesMarkup = assigned.flatMap((atk, i) => {
           const step = 48;
+          if (atk.type === 'equip') {
+            const offsetX = isLeft ? (50 + i * step) : (-50 - i * step);
+            const icons = { stool: '🪑', bucket: '🪣', oil: '💧' };
+            const labels = { stool: 'Stool', bucket: 'Bucket', oil: 'Oil' };
+            const icon = icons[atk.subLabel] || '🧸';
+            const label = labels[atk.subLabel] || 'Toy';
+            return [`<g class="tech-sprite" transform="translate(${cx + offsetX}, ${cy})"><circle r="22" fill="#161b22" stroke="#4ade80" stroke-width="2"/><text y="4" text-anchor="middle" font-size="18">${icon}</text><text y="32" text-anchor="middle" fill="#f0f6fc" font-size="9" font-family="JetBrains Mono, monospace">${label}</text></g>`];
+          }
           if (atk.subId === 'fill_mug') {
             const tokens = [
               { src: ICON_LIPS, label: 'Oral', color: '#d29922' },
@@ -3649,7 +4152,7 @@ ${recent || '[color=gray]No recent events[/color]'}`;
             <!-- HP + emoji + status stacked against the disc -->
             <text x="${infoX}" y="${cy - 6}" text-anchor="${infoAnchor}"
               fill="${hpColor}" font-family="JetBrains Mono, monospace" font-weight="700" font-size="12"
-              pointer-events="none">${emoji ? emoji + ' ' : ''}${op.hp} HP</text>
+              pointer-events="none">${emoji ? emoji + ' ' : ''}${op.hp ?? 0} HP</text>
             <text x="${infoX}" y="${cy + 8}" text-anchor="${infoAnchor}"
               fill="${statusColor}" font-family="JetBrains Mono, monospace" font-size="9"
               pointer-events="none">${inchesText}</text>
@@ -3659,9 +4162,48 @@ ${recent || '[color=gray]No recent events[/color]'}`;
             ${depleteBadge}
           </g>
           ${spritesMarkup}
+          ${renderHoleEquips(op, cx, cy, isLeft)}
         `;
       }).join('');
     }
+
+    function renderHoleEquips(op, cx, cy, isLeft) {
+      const equips = (gameState.holeEquips && gameState.holeEquips[op.id]) || [];
+      const slotX = isLeft ? cx - 170 : cx + 170;
+      const slotSize = 16;
+      const spacing = 18;
+      return [0, 1, 2].map(i => {
+        const eq = equips[i];
+        const y = cy - spacing + i * spacing;
+        const movable = eq === 'stool' || eq === 'bucket';
+        const icon = eq === 'stool' ? '🪑' : eq === 'bucket' ? '🪣' : eq ? '💧' : '';
+        const charges = eq === 'oil' ? (gameState.oilCharges || 5) : '';
+        const hoverColor = movable ? '#fbbf24' : (eq ? '#f85149' : '#30363d');
+        return `<g transform="translate(${slotX}, ${y})" ${movable ? `onclick="removeHoleEquip('${op.id}', ${i})" style="cursor:pointer;"` : ''}><rect x="${-slotSize/2}" y="${-slotSize/2}" width="${slotSize}" height="${slotSize}" rx="3" fill="#161b22" stroke="${hoverColor}" stroke-width="1"/><text text-anchor="middle" y="3" font-size="10">${icon}</text>${charges ? `<text x="8" y="-6" font-size="8" fill="#4ade80">${charges}</text>` : ''}</g>`;
+      }).join('');
+    }
+
+    window.removeHoleEquip = function(openingId, slotIndex) {
+      if (gameState.phase !== 'PLAYER_PLAN') return;
+      if (gameState.attacks.length >= getMaxMovements()) { showToast('No movements left.'); return; }
+      const equips = gameState.holeEquips?.[openingId];
+      if (!equips || !equips[slotIndex]) return;
+      const item = equips[slotIndex];
+      if (item !== 'stool' && item !== 'bucket') { showToast('Cannot remove consumables.'); return; }
+      equips.splice(slotIndex, 1);
+      if (item === 'stool') {
+        gameState.stoolPlaced = null;
+        const stool = document.getElementById('stool-group');
+        if (stool) stool.style.display = '';
+      } else if (item === 'bucket') {
+        gameState.bucketPlaced = null;
+        const bucket = document.getElementById('bucket-group');
+        if (bucket) bucket.style.display = '';
+      }
+      gameState.attacks.push({ id: 'move-' + Date.now(), type: 'equip', subLabel: 'move ' + item, result: 'moved' });
+      renderAll();
+      showToast(item + ' removed — can be placed on another hole.');
+    };
 
     function drinkMug() {
       const forced = !!gameState.forcedDeepthroat;
@@ -3724,95 +4266,214 @@ ${recent || '[color=gray]No recent events[/color]'}`;
       }
     }
 
+    function buildTurnSummary() {
+      const attacks = gameState.attacks || [];
+      const lines = [];
+      attacks.forEach(atk => {
+        const op = gameState.openings.find(o => o.id === atk.openingId);
+        lines.push(`${atk.subLabel || atk.type} → ${op?.label || atk.openingId}: ${atk.result || '?'}`);
+      });
+      const stam = gameState.playerStats?.currentStamina || 0;
+      const max = getMaxStamina ? getMaxStamina() : 50;
+      lines.push(`Stamina: ${stam}/${max}`);
+      const debuffs = Object.keys(gameState.debuffs || {}).filter(k => gameState.debuffs[k]);
+      if (debuffs.length) lines.push(`Debuffs: ${debuffs.join(', ')}`);
+      const defeated = gameState.openings.filter(o => o.depletedThisTurn);
+      if (defeated.length) lines.push(`Finished: ${defeated.map(o => o.label).join(', ')}`);
+      return lines;
+    }
+
+    function queueOverlay(type, data) {
+      if (!gameState.overlayQueue) gameState.overlayQueue = [];
+      gameState.overlayQueue.push({ type, data });
+      if (!gameState.overlayProcessing) processOverlayQueue();
+    }
+
+    function processOverlayQueue() {
+      if (!gameState.overlayQueue || gameState.overlayQueue.length === 0) {
+        gameState.overlayProcessing = false;
+        return;
+      }
+      gameState.overlayProcessing = true;
+      clearTimeout(gameState._closeTimer);
+      const item = gameState.overlayQueue.shift();
+      const loadout = document.getElementById('player-control-card');
+      if (loadout) loadout.style.opacity = '0';
+      if (item.type === 'finish') showFinishOverlay();
+      else if (item.type === 'status') showStatusPopup(item.data.status, item.data.message);
+      else if (item.type === 'summary') showTurnSummary();
+      const delay = item.type === 'summary' ? 0 : (item.type === 'status' ? 8000 : 4000);
+      if (delay > 0) {
+        setTimeout(() => { closeFinishOverlay(); setTimeout(processOverlayQueue, 300); }, delay);
+      }
+    }
+
+    function addAckButton(isSummary) {
+      const overlay = document.getElementById('finish-overlay');
+      if (!overlay) return;
+      const existing = overlay.querySelector('.ack-btn');
+      if (existing) existing.remove();
+      const btn = document.createElement('button');
+      btn.className = 'ack-btn';
+      btn.textContent = isSummary ? 'Close' : 'Continue';
+      btn.style.cssText = 'position:absolute;bottom:16px;left:50%;transform:translateX(-50%);padding:8px 24px;background:#fbbf24;color:#000;border:none;border-radius:6px;font-weight:bold;cursor:pointer;';
+      btn.onclick = () => {
+        btn.remove();
+        if (isSummary) {
+          overlay.style.setProperty('display', 'none', 'important');
+          const loadout = document.getElementById('player-control-card');
+          if (loadout) loadout.style.opacity = '1';
+        } else {
+          overlay.style.setProperty('opacity', '0', 'important');
+          setTimeout(() => { overlay.style.setProperty('display', 'none', 'important'); setTimeout(processOverlayQueue, 200); }, 400);
+        }
+      };
+      overlay.appendChild(btn);
+    }
+
+    function showTurnSummary(lines) {
+      clearTimeout(gameState._finishTimer);
+      document.querySelectorAll('.status-close-btn, .ack-btn').forEach(b => b.remove());
+      const overlay = document.getElementById('finish-overlay');
+      if (!overlay) return;
+      overlay.style.setProperty('display', 'flex', 'important');
+      overlay.style.setProperty('opacity', '0', 'important');
+      overlay.style.setProperty('visibility', 'visible', 'important');
+      overlay.style.zIndex = '60';
+      overlay.style.transition = 'opacity 1s ease';
+      setTimeout(() => overlay.style.setProperty('opacity', '1', 'important'), 50);
+      const portrait = document.getElementById('finish-portrait');
+      if (portrait) {
+        portrait.src = gameState.character?.portrait || 'data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" width="100" height="150"><rect fill="%2330363d" width="100" height="150"/><text x="50" y="75" text-anchor="middle" fill="%238b949e" font-size="40">?</text></svg>';
+      }
+      const holesEl = document.getElementById('finish-holes');
+      if (holesEl) holesEl.innerHTML = '<div style="color:#fbbf24;font-weight:bold;margin-bottom:8px;">TURN SUMMARY</div>';
+      const attacks = gameState.attacks || [];
+      const lastAtk = attacks[attacks.length - 1];
+      const op = lastAtk ? gameState.openings.find(o => o.id === lastAtk.openingId) : null;
+      const color = op?.color?.name || 'red';
+      const holeNum = op ? op.label.replace('Hole ', '') : '1';
+      const newStatus = gameState.newStatusThisTurn;
+      const isCumDrunk = gameState.debuffs?.cumDrunk;
+      if (newStatus && holesEl) {
+        const icons = { aroused: '💗', horny: '💓', addicted: '🤤', cumDrunk: '😵' };
+        holesEl.innerHTML += `<div style="margin-top:6px;">${icons[newStatus] || '💗'} The ${color} cock from hole ${holeNum} has made you ${newStatus}!</div>`;
+        if (isCumDrunk && newStatus !== 'cumDrunk') {
+          holesEl.innerHTML += `<div style="margin-top:4px;">😵 The ${color} cock from hole ${holeNum} has made you cum-drunk!</div>`;
+        }
+      }
+      const name = gameState.characterName || 'Player';
+      const equipFlavor = attacks.filter(a => a.type === 'equip').map(atk => {
+        const hole = atk.openingId?.replace('HLE', '') || '?';
+        if (atk.subLabel === 'stool') return `${name} sat the stool down in front of hole ${hole}.`;
+        if (atk.subLabel === 'bucket') return `${name} placed the bucket in front of hole ${hole}.`;
+        if (atk.subLabel === 'oil') return `${name} has lathered down the cock from hole ${hole}.`;
+        return '';
+      }).filter(Boolean).join('<br>');
+      if (equipFlavor && holesEl) holesEl.innerHTML += `<div style="margin-top:6px;font-style:italic;color:#8b949e;">${equipFlavor}</div>`;
+      const outgoing = attacks.map(atk => {
+        const target = gameState.openings.find(o => o.id === atk.openingId);
+        const hand = atk.clawSlot === 0 ? 'Left Hand' : atk.clawSlot === 1 ? 'Right Hand' : '';
+        const label = hand ? `${atk.subLabel || atk.type} (${hand})` : (atk.subLabel || atk.type);
+        return `<div style="color:#4ade80;font-size:13px;">${label} → ${target?.label || '?'}: ${atk.result || '?'}</div>`;
+      }).join('');
+      const enemyEl = document.getElementById('finish-enemy');
+      if (enemyEl) enemyEl.innerHTML = `<div style="font-weight:bold;color:#4ade80;cursor:pointer;font-size:14px;" onclick="this.nextElementSibling.style.display=this.nextElementSibling.style.display==='none'?'block':'none'">OUTGOING ▼</div><div style="display:none;margin-top:4px;">${outgoing || '—'}</div>`;
+      const stam = gameState.playerStats?.currentStamina || 0;
+      const max = typeof getMaxStamina === 'function' ? getMaxStamina() : 50;
+      const taken = gameState.staminaDamageThisTurn || 0;
+      const sources = gameState.damageSourcesThisTurn || [];
+      const sourceLines = sources.map(s => `<div style="font-size:11px;color:#f87171;">-${s.amount} from ${s.source}</div>`).join('');
+      const playerEl = document.getElementById('finish-player');
+      if (playerEl) playerEl.innerHTML = `<div style="font-weight:bold;color:#f87171;cursor:pointer;font-size:14px;" onclick="this.nextElementSibling.style.display=this.nextElementSibling.style.display==='none'?'block':'none'">INCOMING ▼</div><div style="display:none;margin-top:4px;font-size:13px;">-${taken} total (${stam}/${max})</div>${sourceLines}`;
+      gameState.staminaDamageThisTurn = 0;
+      gameState.damageSourcesThisTurn = [];
+      gameState.newStatusThisTurn = null;
+      const loadout = document.getElementById('player-control-card');
+      if (loadout) loadout.style.opacity = '0';
+      const btn = document.createElement('button');
+      btn.textContent = 'Okay';
+      btn.style.cssText = 'position:absolute;bottom:16px;left:50%;transform:translateX(-50%);padding:8px 24px;background:#fbbf24;color:#000;border:none;border-radius:6px;font-weight:bold;cursor:pointer;';
+      btn.onclick = () => {
+        overlay.style.setProperty('display', 'none', 'important');
+        if (loadout) loadout.style.opacity = '1';
+        btn.remove();
+      };
+      overlay.appendChild(btn);
+      setTimeout(() => { overlay.style.setProperty('display', 'none', 'important'); if (loadout) loadout.style.opacity = '1'; btn.remove(); }, 20000);
+    }
+
     function showFinishOverlay() {
       const overlay = document.getElementById('finish-overlay');
+      if (!overlay) { console.error('finish-overlay missing'); return; }
+      overlay.style.setProperty('display', 'flex', 'important');
+      overlay.style.setProperty('opacity', '1', 'important');
+      overlay.style.setProperty('visibility', 'visible', 'important');
+      overlay.style.zIndex = '60';
       const portrait = document.getElementById('finish-portrait');
-      const count = document.getElementById('finish-count');
-      const holesEl = document.getElementById('finish-holes');
-      const enemyEl = document.getElementById('finish-enemy');
-      const playerEl = document.getElementById('finish-player');
-      if (!overlay) return;
-      overlay.classList.remove('hidden');
-      overlay.style.opacity = '0';
-      setTimeout(() => { overlay.style.opacity = '1'; }, 20);
-      if (portrait && gameState.character?.portrait) {
-        portrait.src = gameState.character.portrait;
-        setTimeout(() => { portrait.style.opacity = '1'; }, 100);
+      if (portrait) {
+        portrait.src = gameState.character?.portrait || 'data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" width="100" height="150"><rect fill="%2330363d" width="100" height="150"/><text x="50" y="75" text-anchor="middle" fill="%238b949e" font-size="40">?</text></svg>';
       }
+      const count = document.getElementById('finish-count');
       if (count) count.textContent = `Lifetime: ${gameState.lifetimeCocks || 0}`;
       const defeated = gameState.openings.filter(o => o.depletedThisTurn);
+      const holesEl = document.getElementById('finish-holes');
       if (holesEl) {
-        holesEl.innerHTML = defeated.map(o => {
-          const emoji = o.color?.emoji || '';
-          return `<div class="hole-line">${emoji} ${o.label} finished</div>`;
-        }).join('');
+        const holeText = defeated.map(o => `${o.color?.emoji || '🔴'} ${o.label} finished`).join('<br>');
+        holesEl.innerHTML = holeText || '<div class="text-yellow-300">Hole finished!</div>';
       }
+      const enemyEl = document.getElementById('finish-enemy');
       if (enemyEl) {
         const lines = defeated.map(o => {
           const d = o.lastDeposit;
-          if (!d) return '';
-          const action = d.kind === 'swallow' ? 'emptied' : 'covered';
-          const loc = d.location || 'body';
-          return `<div>+ The ${d.emoji} ${d.color} from ${d.hole} ${action} ${d.kept.toFixed(1)} fl oz of semen onto ${loc}.</div>
-                  ${d.wasted > 0 ? `<div class="text-gh-muted">+ ${d.wasted.toFixed(1)} fl oz spilled</div>` : ''}`;
+          if (!d) return `<div>${o.label}: cum deposited</div>`;
+          return `<div>+ The ${d.emoji || ''} ${d.color || 'cock'} from ${d.hole || o.label} deposited ${d.kept?.toFixed(1) || '?'} fl oz</div>`;
         }).join('');
-        const reopened = gameState.openings.filter(o => o.justOpened && !o.depletedThisTurn);
-        const reopenLine = reopened.length ? `<div class="mt-2 text-gh-greenHover">${reopened.map(o => o.label).join(', ')} reopened</div>` : '<div class="mt-2 text-gh-muted">No new holes</div>';
-        enemyEl.innerHTML = `<div class="text-gh-heading font-semibold mb-1">SEMEN</div>${lines}${reopenLine}`;
+        enemyEl.innerHTML = `<div class="font-bold text-yellow-400 mb-1">SEMEN</div>${lines || '<div>Cum deposited</div>'}`;
       }
+      const playerEl = document.getElementById('finish-player');
       if (playerEl) {
         const stam = gameState.playerStats?.currentStamina ?? 50;
         const max = getMaxStamina();
-        const ratio = Math.max(0, Math.min(1, stam / max));
-        const bar = `<div style="height:6px;background:#2a1a1a;border-radius:2px;overflow:hidden"><div style="width:${ratio*100}%;height:100%;background:#f85149"></div></div>`;
-        const debuffs = gameState.debuffs || {};
-        const icons = [];
-        if (debuffs.horny) icons.push('❤️ HORNY');
-        if (debuffs.addicted) icons.push('🤤 ADDICTED');
-        if (debuffs.cumDrunk) icons.push('😵 CUM-DRUNK');
-        if (debuffs.runnyMakeup) icons.push('💄 RUNNY');
-        playerEl.innerHTML = `<div class="text-gh-heading font-semibold mb-1">PLAYER</div>
-          <div style="background:#3a0a0a;padding:2px 4px;border-radius:2px;color:#f85149;font-size:9px">[STAMINA] ${stam}/${max}</div>
-          ${bar}
-          <div class="mt-1 text-center italic text-gh-text">Stamina takes a hit</div>
-          ${icons.length ? `<div class="mt-2">${icons.join('<br>')}</div>` : '<div class="mt-2 text-gh-muted">No new status</div>'}`;
+        playerEl.innerHTML = `<div class="font-bold text-yellow-400 mb-1">PLAYER</div>Stamina: ${stam}/${max}`;
       }
-      const walls = gameState.depletedWalls || new Set();
-      const left = document.getElementById('finish-cum-left');
-      const right = document.getElementById('finish-cum-right');
-      if (left) {
-        left.src = 'cumleft.png';
-        const show = walls.has('left');
-        left.classList.toggle('hidden', !show);
-        if (show) { left.style.left = 'calc(50% - 200px)'; left.style.top = 'calc(50% - 60px)'; }
+    }
+    function showStatusPopup(status, message) {
+      const overlay = document.getElementById('finish-overlay');
+      if (!overlay) return;
+      overlay.style.setProperty('display', 'flex', 'important');
+      overlay.style.setProperty('opacity', '1', 'important');
+      overlay.style.setProperty('visibility', 'visible', 'important');
+      overlay.style.zIndex = '60';
+      const portrait = document.getElementById('finish-portrait');
+      if (portrait) {
+        portrait.src = gameState.character?.portrait || 'data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" width="100" height="150"><rect fill="%2330363d" width="100" height="150"/><text x="50" y="75" text-anchor="middle" fill="%238b949e" font-size="40">?</text></svg>';
       }
-      if (right) {
-        right.src = 'cumright.png';
-        const show = walls.has('right');
-        right.classList.toggle('hidden', !show);
-        if (show) { right.style.left = 'calc(50% + 20px)'; right.style.top = 'calc(50% - 60px)'; }
-      }
-      const d = gameState.debuffs || {};
-      if (d.cumDrunk) {
-        for (let i = 0; i < 5; i++) setTimeout(() => playAudio('565768__ameafterdark__dom-hu.wav'), i * 900);
-      } else if (d.addicted) {
-        playAudio('568018__ameafterdark__dom-moan-mouth-closed-high-bpm-52.wav');
-      } else if (d.horny) {
-        playAudio('563956__ameafterdark__dom-licks.wav');
-      } else if (d.aroused) {
-        playAudio('563949__ameafterdark__dom-breathing-medium-bpm-34.wav');
-      } else {
-        playAudio('563952__ameafterdark__dom-sighs.wav');
-      }
-      clearTimeout(gameState._finishTimer);
-      gameState._finishTimer = setTimeout(closeFinishOverlay, 8000);
+      const holesEl = document.getElementById('finish-holes');
+      if (holesEl) holesEl.innerHTML = `<div class="text-pink-400 font-bold text-lg">${status.toUpperCase()}</div>`;
+      const enemyEl = document.getElementById('finish-enemy');
+      if (enemyEl) enemyEl.innerHTML = `<div class="text-center italic">${message}</div>`;
+      const playerEl = document.getElementById('finish-player');
+      if (playerEl) playerEl.innerHTML = '';
+      const count = document.getElementById('finish-count');
+      if (count) count.textContent = '';
+      const btn = document.createElement('button');
+      btn.textContent = 'Close';
+      btn.className = 'status-close-btn';
+      btn.style.cssText = 'position:absolute;bottom:16px;left:50%;transform:translateX(-50%);padding:8px 24px;background:#fbbf24;color:#000;border:none;border-radius:6px;font-weight:bold;cursor:pointer;';
+      btn.onclick = () => { closeFinishOverlay(); btn.remove(); };
+      overlay.appendChild(btn);
     }
 
     function closeFinishOverlay() {
       const overlay = document.getElementById('finish-overlay');
       if (!overlay) return;
-      overlay.style.opacity = '0';
-      setTimeout(() => overlay.classList.add('hidden'), 600);
+      clearTimeout(gameState._closeTimer);
+      overlay.style.setProperty('opacity', '0', 'important');
+      gameState._closeTimer = setTimeout(() => {
+        overlay.style.setProperty('display', 'none', 'important');
+        overlay.style.setProperty('visibility', 'hidden', 'important');
+      }, 600);
     }
 
     function showShameOverlay() {
@@ -4052,15 +4713,12 @@ ${recent || '[color=gray]No recent events[/color]'}`;
       const remaining = isUnset ? 0 : (limit > 0 ? Math.max(0, limit - elapsed) : elapsed);
       const h = Math.floor(remaining / 60);
       const m = Math.floor(remaining % 60);
-      const s = Math.floor((remaining % 1) * 60);
-      const h12 = ((h % 12) || 12);
-      const ampm = h >= 12 ? 'PM' : 'AM';
       const digital = document.getElementById('booth-digital');
       if (digital) {
-        digital.textContent = isUnset ? '—' : (limit > 0 ? `${h12}:${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')} ${ampm}` : '∞');
+        digital.textContent = isUnset ? '—' : (limit > 0 ? `${String(h).padStart(2,'0')}:${String(m).padStart(2,'0')}:00` : '∞');
         if (isUnset) digital.style.color = '#6e7681';
-        else if (elapsed >= 180) digital.style.color = '#f85149';
-        else if (elapsed >= 120) digital.style.color = '#d29922';
+        else if (limit > 0 && remaining <= 10) digital.style.color = '#f85149';
+        else if (limit > 0 && remaining <= 30) digital.style.color = '#d29922';
         else digital.style.color = '';
       }
       const hourEl = document.getElementById('clock-hour');
@@ -4104,25 +4762,26 @@ ${recent || '[color=gray]No recent events[/color]'}`;
       }
     }
 
+    let activeTip = null;
     document.addEventListener('mouseover', e => {
       const el = e.target.closest('.stat-tip');
       if (!el) return;
       const tip = el.querySelector('.tip');
       if (!tip) return;
-      tip.style.position = 'fixed';
-      tip.style.zIndex = '9999';
-      tip.style.opacity = '1';
+      if (activeTip) activeTip.remove();
+      activeTip = tip.cloneNode(true);
+      activeTip.style.cssText = 'position:fixed;z-index:99999;opacity:1;background:#161b22;border:1px solid #30363d;border-radius:8px;padding:8px 10px;box-shadow:0 8px 24px rgba(0,0,0,0.6);font-size:11px;line-height:1.45;color:#c9d1d9;max-width:220px;pointer-events:none;';
+      document.body.appendChild(activeTip);
       const r = el.getBoundingClientRect();
-      const tw = tip.offsetWidth || 180;
-      const th = tip.offsetHeight || 40;
-      tip.style.left = Math.max(8, r.left - tw - 12) + 'px';
-      tip.style.top = Math.max(8, r.top + (r.height - th) / 2) + 'px';
+      const tw = activeTip.offsetWidth || 180;
+      const th = activeTip.offsetHeight || 40;
+      activeTip.style.left = Math.max(8, r.left + (r.width - tw) / 2) + 'px';
+      activeTip.style.top = Math.max(8, r.top - th - 8) + 'px';
     });
     document.addEventListener('mouseout', e => {
       const el = e.target.closest('.stat-tip');
       if (!el) return;
-      const tip = el.querySelector('.tip');
-      if (tip) tip.style.opacity = '0';
+      if (activeTip) { activeTip.remove(); activeTip = null; }
     });
 
     function positionTips() {}
@@ -4211,13 +4870,8 @@ ${recent || '[color=gray]No recent events[/color]'}`;
           const wLabel = { bite: 'Oral', tail: 'Anal', body: 'Vaginal' }[gameState.playerStats.weakness] || '—';
           const pLabel = { bite: 'Oral', tail: 'Anal', body: 'Vaginal' }[gameState.playerStats.perk] || '—';
           lockedOverview.innerHTML = `
-            <div class="text-lg font-bold text-gh-heading">${c.name || 'Unnamed'}</div>
-            <div>Race: ${c.race || '—'}</div>
-            <div>Height: ${c.height || '—'}</div>
-            <div>Weight: ${c.weight || '—'}</div>
-            <div>Eye Color: ${c.eyes || '—'}</div>
-            <div>Hair Color: ${c.hair || '—'}</div>
-            <div>Breast Size: ${c.bust || '—'}</div>
+            <div class="text-sm font-bold text-gh-heading">${c.name || 'Unnamed'}</div>
+            <div class="text-[10px] text-gh-muted">${c.race || '—'} · ${c.height || '—'} · ${c.weight || '—'}lbs</div>
           `;
           const traitPanel = document.getElementById('trait-panel');
           if (traitPanel) {
@@ -4320,13 +4974,11 @@ ${recent || '[color=gray]No recent events[/color]'}`;
         };
         statusRow.innerHTML = statuses.slice(0, 2).map((s, i) => {
           const ic = icons[s];
-          const hover = i === 1 ? 'right:200px;' : '';
-          return `<div class="relative group w-[50px] h-[50px] rounded border border-gh-border flex items-center justify-center text-xl shrink-0" style="background:${ic.bg}">
+          const size = statuses.length > 1 ? 36 : 48;
+          const throb = s === 'addicted' ? 'animation:throbFast 0.4s ease-in-out infinite' : s === 'horny' ? 'animation:throbMed 0.7s ease-in-out infinite' : s === 'aroused' ? 'animation:throbSlow 1.2s ease-in-out infinite' : '';
+          return `<div class="stat-tip rounded border border-gh-border flex items-center justify-center shrink-0" style="width:${size}px;height:${size}px;font-size:${size > 40 ? 20 : 16}px;background:${ic.bg};${throb}">
             ${ic.emoji}
-            <div class="hidden group-hover:block absolute z-40 w-40 p-2 rounded bg-gh-card border border-gh-border text-[10px]" style="${hover}left:${i === 1 ? 'auto' : 'calc(100% - 100px)'};top:50px;">
-              <div class="font-bold text-gh-heading">${ic.tip}</div>
-              <div class="text-gh-muted">${ic.flavor}</div>
-            </div>
+            <div class="tip"><div class="font-bold">${ic.tip}</div><div>${ic.flavor}</div></div>
           </div>`;
         }).join('');
       }
@@ -4551,6 +5203,20 @@ ${recent || '[color=gray]No recent events[/color]'}`;
               <button onclick="dispatchAction({ type: 'ADJUST_PLAYER', key: 'current', delta: 1 })" class="px-2 py-0.5 rounded bg-gh-subtle hover:bg-gh-green/40 text-gh-heading">+1</button>
             </div>
           </div>
+          <div class="flex items-center justify-between bg-gh-bg border border-gh-border rounded px-2.5 py-1.5">
+            <span class="text-gh-heading">Wallet</span>
+            <details class="relative">
+              <summary class="cursor-pointer text-gh-muted list-none flex items-center gap-1">${gameState.currency || '$'} ▴</summary>
+              <div class="absolute bottom-full mb-1 left-0 bg-gh-card border border-gh-border rounded p-1 text-xs space-y-1 z-50 min-w-[80px]">
+                ${Object.entries(gameState.wallets || {'$': 0}).map(([k,v]) => `<div class="flex justify-between gap-2 px-1 ${k === gameState.currency ? 'text-gh-heading' : 'text-gh-muted'}"><span>${k}</span><span>${v}</span></div>`).join('')}
+              </div>
+            </details>
+            <div class="flex items-center gap-1">
+              <button onclick="dispatchAction({ type: 'ADJUST_WALLET', delta: -25 })" class="px-2 py-0.5 rounded bg-gh-subtle hover:bg-gh-red/40 text-gh-heading">-25</button>
+              <span class="text-gh-heading font-bold">${(gameState.wallets || {})[gameState.currency || '$'] || 0}</span>
+              <button onclick="dispatchAction({ type: 'ADJUST_WALLET', delta: 25 })" class="px-2 py-0.5 rounded bg-gh-subtle hover:bg-gh-green/40 text-gh-heading">+25</button>
+            </div>
+          </div>
         `;
       }
       const curSel = document.getElementById('currency-select');
@@ -4656,6 +5322,7 @@ ${recent || '[color=gray]No recent events[/color]'}`;
     function renderAll() {
       renderChamber();
       renderUI();
+      renderEquippedItems();
       const gmBtn = document.getElementById('gm-panel-btn');
       if (gmBtn) gmBtn.classList.toggle('hidden', appSession.role !== 'GM' && appSession.role !== 'SOLO');
     }
@@ -4691,8 +5358,13 @@ ${recent || '[color=gray]No recent events[/color]'}`;
       let dragging = false, ox = 0, oy = 0;
       handle.addEventListener('mousedown', e => {
         dragging = true;
-        ox = e.clientX - card.offsetLeft;
-        oy = e.clientY - card.offsetTop;
+        const r = card.getBoundingClientRect();
+        ox = e.clientX - r.left;
+        oy = e.clientY - r.top;
+        card.style.left = r.left + 'px';
+        card.style.top = r.top + 'px';
+        card.style.right = 'auto';
+        card.style.bottom = 'auto';
         e.preventDefault();
       });
       document.addEventListener('mousemove', e => {
@@ -4730,5 +5402,67 @@ ${recent || '[color=gray]No recent events[/color]'}`;
       @keyframes warble { from { transform: scale(1) rotate(-1deg); } to { transform: scale(1.05) rotate(1deg); } }
       @keyframes trapped-flash { 0%,100% { background: rgba(248,81,73,0.05); } 50% { background: rgba(248,81,73,0.25); } }
     </style>
+  <!-- Export Glory Hole Card Overlay -->
+  <div id="export-card-overlay" class="fixed inset-0 z-[9999] bg-black/80 flex items-center justify-center" style="display:none;">
+    <div class="bg-gh-card border border-gh-border rounded-xl w-[900px] max-w-[95vw] max-h-[90vh] overflow-hidden flex flex-col shadow-2xl">
+      <div class="px-4 py-3 border-b border-gh-border flex items-center justify-between">
+        <h3 class="text-sm font-bold text-gh-heading">Export Glory Hole Card</h3>
+        <button onclick="closeExportCard()" class="text-gh-muted hover:text-gh-heading">✕</button>
+      </div>
+      <div class="flex-1 overflow-y-auto p-4 grid grid-cols-2 gap-4">
+        <!-- Left: Character Info (grayed) -->
+        <div class="space-y-2 text-xs font-mono">
+          <div class="text-center">
+            <img id="export-portrait" class="w-24 h-36 mx-auto object-contain border border-gh-border rounded bg-gh-bg" alt="" />
+          </div>
+          <div class="flex items-center gap-2">
+            <span class="text-gh-muted w-28">F-list Character:</span>
+            <span class="text-gh-muted">/c/</span>
+            <input id="export-flist" type="text" placeholder="name" class="flex-1 px-2 py-1 rounded bg-gh-bg border border-gh-border text-gh-heading" />
+          </div>
+          <div class="flex gap-2"><span class="text-gh-muted w-28">Name:</span><span id="export-name" class="text-gh-heading opacity-60"></span></div>
+          <div class="flex gap-2"><span class="text-gh-muted w-28">Race:</span><span id="export-race" class="text-gh-heading opacity-60"></span></div>
+          <div class="flex gap-2"><span class="text-gh-muted w-28">Height:</span><span id="export-height" class="text-gh-heading opacity-60"></span></div>
+          <div class="flex gap-2"><span class="text-gh-muted w-28">Weight:</span><span id="export-weight" class="text-gh-heading opacity-60"></span></div>
+          <div class="flex gap-2"><span class="text-gh-muted w-28">Eyes:</span><span id="export-eyes" class="text-gh-heading opacity-60"></span></div>
+          <div class="flex gap-2"><span class="text-gh-muted w-28">Hair:</span><span id="export-hair" class="text-gh-heading opacity-60"></span></div>
+          <div class="flex gap-2"><span class="text-gh-muted w-28">Breast Size:</span><span id="export-bust" class="text-gh-heading opacity-60"></span></div>
+          <div class="border-t border-gh-border pt-2 mt-2">
+            <div class="text-gh-muted mb-1">Core Stats</div>
+            <div class="flex gap-4 text-gh-heading opacity-60">
+              <span>STA: <span id="export-sta"></span></span>
+              <span>FOC: <span id="export-foc"></span></span>
+            </div>
+          </div>
+          <div class="border-t border-gh-border pt-2">
+            <div class="text-gh-muted mb-1">Specialties</div>
+            <div id="export-specs" class="text-gh-heading opacity-60"></div>
+          </div>
+          <div class="border-t border-gh-border pt-2">
+            <div class="flex gap-2"><span class="text-gh-muted w-28">Weakness:</span><span id="export-weak" class="text-gh-heading opacity-60"></span></div>
+            <div class="flex gap-2"><span class="text-gh-muted w-28">Perk:</span><span id="export-perk" class="text-gh-heading opacity-60"></span></div>
+          </div>
+          <div class="border-t border-gh-border pt-2">
+            <div class="text-gh-muted mb-1">Inventory</div>
+            <div id="export-inv" class="text-gh-heading opacity-60"></div>
+          </div>
+        </div>
+        <!-- Right: Glory Hole Stats -->
+        <div class="space-y-2 text-xs font-mono border-l border-gh-border pl-4">
+          <div class="text-gh-heading font-bold mb-2">Glory Hole Statistics</div>
+          <div id="export-stats" class="space-y-1 text-gh-muted"></div>
+        </div>
+      </div>
+      <div class="px-4 py-3 border-t border-gh-border flex items-center justify-end gap-2">
+        <input id="export-link-box" type="text" readonly placeholder="PNG link appears here after submit" class="flex-1 px-2 py-1 rounded bg-gh-card border border-gh-border text-xs font-mono text-gh-muted" style="display:none;" />
+        <button id="export-copy-btn" onclick="navigator.clipboard.writeText(document.getElementById('export-link-box').value)" class="px-2 py-1 rounded border border-gh-border text-xs text-gh-muted hover:text-gh-heading" style="display:none;">Copy</button>
+        <button id="export-cancel-btn" onclick="closeExportCard()" class="px-4 py-2 rounded border border-gh-border text-gh-muted hover:text-gh-heading">Cancel</button>
+        <button id="export-submit-btn" onclick="submitExportCard()" class="px-4 py-2 rounded bg-yellow-600 text-white font-bold">Submit</button>
+      </div>
+    </div>
+  </div>
+
+  <canvas id="export-canvas" class="hidden" width="800" height="1100"></canvas>
+
 </body>
 </html>
