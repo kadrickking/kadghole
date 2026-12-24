@@ -157,6 +157,10 @@
     .stat-tip {
       position: relative;
     }
+    .perf-mode * {
+      animation: none !important;
+      transition: none !important;
+    }
     .stat-tip .tip {
       display: block;
       position: fixed;
@@ -458,6 +462,10 @@
             <div style="background:#1a1a1a;border:2px solid #fbbf24;border-radius:12px;padding:16px;max-width:400px;width:90%;color:white;text-align:center;">
               <div id="finish-shame" style="display:none;margin-bottom:8px;color:#f87171;font-weight:bold;font-size:14px;"></div>
               <img id="finish-portrait" alt="" style="width:80px;height:120px;object-fit:contain;border:1px solid #4b5563;border-radius:4px;margin:0 auto 8px;" />
+              <div style="display:flex;justify-content:center;gap:8px;margin-bottom:8px;">
+                <img id="finish-cum-left" src="cumleft.png" alt="" style="width:60px;height:60px;display:none;" />
+                <img id="finish-cum-right" src="cumright.png" alt="" style="width:60px;height:60px;display:none;" />
+              </div>
               <div id="finish-holes" style="font-size:13px;font-family:monospace;color:#fde047;margin-bottom:8px;"></div>
               <div id="finish-columns" style="display:grid;grid-template-columns:1fr 1fr;gap:8px;font-size:11px;font-family:monospace;">
                 <div id="finish-enemy" style="text-align:left;background:#374151;padding:6px;border-radius:4px;"></div>
@@ -737,6 +745,10 @@
             <option value="dungeon">Darkest Desire</option>
           </select>
           </div>
+          <label class="flex items-center gap-1 text-[11px] font-mono text-gh-muted">
+            <input id="perf-toggle" type="checkbox" class="accent-[#58a6ff]" onchange="setPerformanceMode(this.checked)" />
+            Performance
+          </label>
         </div>
         <button id="end-session-btn" type="button" onclick="dispatchAction({ type: 'END_SESSION' })" class="w-full py-3 px-4 bg-gh-purple hover:bg-gh-purple/80 text-white font-bold text-sm font-mono transition">
           Submit to Weariness
@@ -1043,7 +1055,7 @@
       </div>
 
       <!-- GM CONTROL PANEL -->
-      <div id="gm-control-card" class="fixed z-40 w-[520px] max-w-[92vw] bg-gh-card border border-gh-border rounded-xl p-4 space-y-3 shadow-2xl" style="bottom:20px;right:20px;height:auto;">
+      <div id="gm-control-card" class="hidden fixed z-40 w-[520px] max-w-[92vw] bg-gh-card border border-gh-border rounded-xl p-4 space-y-3 shadow-2xl" style="bottom:20px;right:20px;height:auto;">
         <div id="gm-drag-handle" class="flex items-center justify-between border-b border-gh-border pb-2.5 cursor-move">
           <div>
             <h3 class="text-sm font-bold text-gh-heading">GM Screen</h3>
@@ -1968,6 +1980,10 @@ const ICON_ASS_CUM = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAGQAAABkCAYA
     window.ignoreCondom = function() {
       const overlay = document.getElementById('condom-overlay');
       if (overlay) overlay.remove();
+    };
+
+    window.setPerformanceMode = function(enabled) {
+      document.body.classList.toggle('perf-mode', enabled);
     };
 
     function setRoomTheme(theme) {
@@ -2958,21 +2974,33 @@ ${recent || '[color=gray]No recent events[/color]'}`;
       const verb = kind === 'swallow' ? 'swallowed' : 'kept inside';
       addLog('CUM', `${atk.subLabel || atk.type} on ${op.label}.`, 'text-[#f778ba]');
       addLog('CUM', `<span style="color:#f778ba;font-family:JetBrains Mono">${shot}</span> fl oz · ${verb} <span style="background:#1a2a1a;color:#3fb950;padding:0 3px;border-radius:2px">${kept}</span> · wasted <span style="background:#2a1a1a;color:#f85149;padding:0 3px;border-radius:2px">${wasted}</span>`, 'text-[#f778ba]');
-      // Face semen tracking
+      // Body location tracking
       const sub = atk.subId || '';
-      let facePct = 0;
-      let faceChance = 0;
-      if (sub === 'crushing_bite') { faceChance = 0.6; facePct = 0.2 + Math.random() * 0.5; } // blowjob 60% of 20-70%
-      else if (sub === 'frost_breath') { faceChance = 0.3; facePct = 1; } // deepthroat 30% of full
-      else if (sub === 'venom_spit') { faceChance = 1; facePct = 0.5 + Math.random() * 0.2; } // ball-worship 100% of 50-70%
-      else if (sub === 'flame_burst') { faceChance = 1; facePct = 0.5 + Math.random() * 0.3; } // cock worship 100% of 50-80%
-      else if (sub === 'roar_shockwave') { faceChance = 1; facePct = 0.5 + Math.random() * 0.3; } // titjob 100% of 50-80%
-      else if (atk.type === 'claws') { faceChance = 1; facePct = 0.5 + Math.random() * 0.2; } // handjob 50-70%
-      if (Math.random() < faceChance && facePct > 0) {
-        const faceAmt = +(shot * facePct).toFixed(1);
-        if (!gameState.semenBreakdown) gameState.semenBreakdown = {};
-        gameState.semenBreakdown.face = (gameState.semenBreakdown.face || 0) + faceAmt;
-        addLog('CUM', `<span style="color:#f778ba">+ ${faceAmt} fl oz on face</span>`, 'text-[#f778ba]');
+      if (!gameState.semenBreakdown) gameState.semenBreakdown = {};
+      const sb = gameState.semenBreakdown;
+      if (atk.type === 'claws') {
+        const armsPct = 0.1 + Math.random() * 0.2;
+        const titsPct = 0.2 + Math.random() * 0.1;
+        const facePct = 0.2 + Math.random() * 0.2;
+        sb.arms = (sb.arms || 0) + shot * armsPct;
+        sb.tits = (sb.tits || 0) + shot * titsPct;
+        sb.face = (sb.face || 0) + shot * facePct;
+        sb.ground = (sb.ground || 0) + shot * (1 - armsPct - titsPct - facePct);
+      } else if (sub === 'roar_shockwave') {
+        const titsPct = 0.5 + Math.random() * 0.1;
+        sb.tits = (sb.tits || 0) + shot * titsPct;
+        sb.face = (sb.face || 0) + shot * (1 - titsPct);
+      } else if (atk.type === 'bite') {
+        const titsPct = Math.random() * 0.2;
+        const groundPct = Math.random() * 0.2;
+        sb.tits = (sb.tits || 0) + shot * titsPct;
+        sb.ground = (sb.ground || 0) + shot * groundPct;
+        if (gameState.gagFailedOnFinish) {
+          sb.ground = (sb.ground || 0) + shot * 0.5;
+          gameState.gagFailedOnFinish = false;
+          addLog('GAG', `Failed to hold it — extra spill!`, 'text-gh-red');
+        }
+        sb.face = (sb.face || 0) + shot * (1 - titsPct - groundPct);
       }
       op.lastDeposit = { color: op.color?.name || 'unknown', emoji: op.color?.emoji || '', shot, kept, wasted, kind, hole: op.label, location: kind === 'swallow' ? 'mouth' : (atk.type === 'tail' ? 'ass' : 'pussy') };
     }
@@ -2988,6 +3016,74 @@ ${recent || '[color=gray]No recent events[/color]'}`;
         gameState.pendingRankPoints = (gameState.pendingRankPoints || 0) + (newRank - oldRank);
         addLog('RANK', `${key === 'bite' ? 'Oral' : key === 'tail' ? 'Anal/Vaginal' : 'Handjob'} ranked up to ${newRank}! +${newRank - oldRank} point(s) to allocate after the session.`, 'text-[#d4af37]');
       }
+    }
+
+    function showGagPopup() {
+      const overlay = document.createElement('div');
+      overlay.id = 'gag-overlay';
+      overlay.style.cssText = 'position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);background:#1a1a1a;border:2px solid #f87171;border-radius:12px;padding:20px;z-index:100;text-align:center;max-width:280px;';
+      overlay.innerHTML = `<div style="font-size:18px;color:#f87171;font-weight:bold;margin-bottom:8px;">GLRK! GLRK!</div>
+        <div style="font-size:12px;color:#c9d1d9;margin-bottom:12px;">You're choking!</div>
+        <button onclick="gagHoldIt()" style="display:block;width:100%;margin-bottom:6px;padding:8px;background:#3fb950;color:#000;border:none;border-radius:4px;cursor:pointer;font-weight:bold;">Hold it</button>
+        <button onclick="gagGiveUp()" style="display:block;width:100%;padding:8px;background:#f85149;color:#fff;border:none;border-radius:4px;cursor:pointer;">Give up</button>`;
+      document.body.appendChild(overlay);
+    }
+
+    window.gagHoldIt = function() {
+      const overlay = document.getElementById('gag-overlay');
+      if (overlay) overlay.remove();
+      const gag = gameState.pendingGag;
+      if (!gag) return;
+      const roll = Math.floor(Math.random() * 20) + 1;
+      const focus = gameState.playerStats?.core?.focus || 0;
+      if (roll + focus >= 15) {
+        const bonus = Math.floor(Math.random() * 6) + 1;
+        gag.totalDmg += bonus;
+        addLog('GAG', `Held it! +${bonus} bonus damage.`, 'text-gh-green');
+      } else {
+        gag.totalDmg = Math.floor(gag.totalDmg / 2);
+        addLog('GAG', `Failed to hold it. Damage halved.`, 'text-gh-red');
+        if (gag.op.hp - gag.totalDmg <= 0) {
+          gameState.gagFailedOnFinish = true;
+        }
+      }
+      gag.atk.result = gag.totalDmg;
+      applyAttackDamage(gag.atk, gag.op, gag.totalDmg);
+      gameState.pendingGag = null;
+    };
+
+    window.gagGiveUp = function() {
+      const overlay = document.getElementById('gag-overlay');
+      if (overlay) overlay.remove();
+      const gag = gameState.pendingGag;
+      if (!gag) return;
+      gag.totalDmg = Math.floor(gag.totalDmg / 2);
+      addLog('GAG', `Gave up. Damage halved.`, 'text-gh-orange');
+      if (gag.op.hp - gag.totalDmg <= 0) {
+        const wastePct = 0.5 + Math.random() * 0.2;
+        if (!gameState.semenBreakdown) gameState.semenBreakdown = {};
+        gameState.semenBreakdown.ground = (gameState.semenBreakdown.ground || 0) + (gag.op.lastDeposit?.shot || 2) * wastePct;
+        addLog('GAG', `Gave up on finish — ${(wastePct * 100).toFixed(0)}% wasted on ground.`, 'text-gh-red');
+      }
+      gag.atk.result = gag.totalDmg;
+      applyAttackDamage(gag.atk, gag.op, gag.totalDmg);
+      gameState.pendingGag = null;
+    };
+
+    function applyAttackDamage(atk, op, totalDmg) {
+      if (op && op.active) {
+        op.hp = Math.max(0, op.hp - totalDmg);
+        if (op.hp === 0) {
+          op.active = false;
+          op.depleted = true;
+          op.depletedThisTurn = true;
+          gameState.holesDefeated = (gameState.holesDefeated || 0) + 1;
+          gameState.lifetimeCocks = (gameState.lifetimeCocks || 0) + 1;
+          queueOverlay('finish');
+          awardHoleXp(atk.type);
+        }
+      }
+      renderAll();
     }
 
     function resolveSingleAttack(atk) {
@@ -3032,6 +3128,27 @@ ${recent || '[color=gray]No recent events[/color]'}`;
         rollBreakdown += '+1(stool)';
       }
       atk.result = totalDmg;
+
+      // Gag check for oral techniques
+      if (atk.type === 'bite' && atk.subId !== 'roar_shockwave') {
+        const op = gameState.openings.find(o => o.id === atk.openingId);
+        if (op && op.active) {
+          const inches = op.inches || 6;
+          const focus = gameState.playerStats?.core?.focus || 0;
+          const stam = gameState.playerStats?.core?.stamina || 0;
+          const oralRank = (gameState.ranks && gameState.ranks.bite) || 0;
+          const oralFinishes = gameState.finishCounts?.bite || 0;
+          const hasChoker = gameState.equippedItem === 'choker';
+          let gagChance = inches * 0.1 - focus * 0.1 - stam * 0.05 - oralRank * 0.03 - oralFinishes * 0.05;
+          if (hasChoker) gagChance -= 0.1;
+          gagChance = Math.max(0, Math.min(1, gagChance));
+          if (Math.random() < gagChance) {
+            gameState.pendingGag = { atk, op, totalDmg };
+            showGagPopup();
+            return;
+          }
+        }
+      }
 
       // Mug milk secret fourth: spill 1d10 onto the paired center hole
       if (atk.subId === 'fill_mug' && getMaxMovements() === 4) {
@@ -3411,6 +3528,7 @@ ${recent || '[color=gray]No recent events[/color]'}`;
             const op = gameState.openings.find(o => o.id === atk.openingId);
             addLog('ACTION', describeTechnique(atk, op), 'text-[#f778ba]');
           });
+          gameState.attacks.forEach(atk => resolveSingleAttack(atk));
           gameState.phase = 'GM_RESOLVE';
           AudioFX.playTone(660, 0.14, 'triangle');
           break;
@@ -3530,10 +3648,6 @@ ${recent || '[color=gray]No recent events[/color]'}`;
           break;
         }
         case 'NEXT_PLAYER_TURN': {
-          // Auto-apply any remaining rolled damage before ending
-          const unapplied = gameState.attacks.filter(a => atkIsReadyToApply(a));
-          unapplied.forEach(atk => resolveSingleAttack(atk));
-          // Build turn summary BEFORE clearing state
           const turnSummary = buildTurnSummary();
           // Add booth time based on longest technique this turn (only on player turns)
           if (gameState.attacks.length) {
@@ -3565,9 +3679,15 @@ ${recent || '[color=gray]No recent events[/color]'}`;
           gameState.phase = 'PLAYER_PLAN';
           gameState.attacks = [];
           gameState.depletedWalls = new Set();
+          gameState.overlayQueue = [];
+          gameState.overlayProcessing = false;
+          clearTimeout(gameState._closeTimer);
           // Ensure loadout is available for the next player turn
           const loadout = document.getElementById('player-control-card');
-          if (loadout && gameState.playerStats.locked) loadout.classList.remove('hidden');
+          if (loadout && gameState.playerStats.locked) {
+            loadout.classList.remove('hidden');
+            loadout.style.opacity = '1';
+          }
           appSession.selectedWeapon = null;
           appSession.selectedClawSlot = 0;
           if (gameState.hypnoMode) rollHypnoLevel();
@@ -4414,6 +4534,11 @@ ${recent || '[color=gray]No recent events[/color]'}`;
       if (portrait) {
         portrait.src = gameState.character?.portrait || 'data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" width="100" height="150"><rect fill="%2330363d" width="100" height="150"/><text x="50" y="75" text-anchor="middle" fill="%238b949e" font-size="40">?</text></svg>';
       }
+      const cumLeft = document.getElementById('finish-cum-left');
+      const cumRight = document.getElementById('finish-cum-right');
+      const defeatedWalls = gameState.openings.filter(o => o.depletedThisTurn);
+      if (cumLeft) cumLeft.style.display = defeatedWalls.some(o => o.side === 'left') ? '' : 'none';
+      if (cumRight) cumRight.style.display = defeatedWalls.some(o => o.side === 'right') ? '' : 'none';
       const count = document.getElementById('finish-count');
       if (count) count.textContent = `Lifetime: ${gameState.lifetimeCocks || 0}`;
       const defeated = gameState.openings.filter(o => o.depletedThisTurn);
@@ -4575,6 +4700,8 @@ ${recent || '[color=gray]No recent events[/color]'}`;
           `Semen taken anally: ${analKept.toFixed(1)} fl oz`,
           `Semen taken vaginally: ${vagKept.toFixed(1)} fl oz`,
           `Semen on face: ${(gameState.semenBreakdown?.face || 0).toFixed(1)} fl oz`,
+          `Semen on arms: ${(gameState.semenBreakdown?.arms || 0).toFixed(1)} fl oz`,
+          `Semen on tits: ${(gameState.semenBreakdown?.tits || 0).toFixed(1)} fl oz`,
           `Semen on back: 0.0 fl oz`,
           `Semen on ass: 0.0 fl oz`,
           `Semen on thighs: 0.0 fl oz`,
@@ -4679,6 +4806,8 @@ ${recent || '[color=gray]No recent events[/color]'}`;
             <p>Semen taken anally: ${analKept.toFixed(1)} fl oz / ${analLogs.length} creampies</p>
             <p>Semen taken vaginally: ${vagKept.toFixed(1)} fl oz / ${vagLogs.length} creampies</p>
             <p>Semen on face: ${(gameState.semenBreakdown?.face || 0).toFixed(1)} fl oz</p>
+            <p>Semen on arms: ${(gameState.semenBreakdown?.arms || 0).toFixed(1)} fl oz</p>
+            <p>Semen on tits: ${(gameState.semenBreakdown?.tits || 0).toFixed(1)} fl oz</p>
             <p>Semen on back: ${back.toFixed(1)} fl oz${backshots ? ` / ${backshots} backshot` : ''}</p>
             <p>Semen on ass: ${ass.toFixed(1)} fl oz</p>
             <p>Semen on thighs: ${thighs.toFixed(1)} fl oz</p>
