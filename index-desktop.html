@@ -3105,19 +3105,6 @@ ${recent || '[color=gray]No recent events[/color]'}`;
       }
       processGagChoice('giveup');
     };
-      if (!gag) return;
-      gag.totalDmg = Math.floor(gag.totalDmg / 2);
-      addLog('GAG', `Gave up. Damage halved.`, 'text-gh-orange');
-      if (gag.op.hp - gag.totalDmg <= 0) {
-        const wastePct = 0.5 + Math.random() * 0.2;
-        if (!gameState.semenBreakdown) gameState.semenBreakdown = {};
-        gameState.semenBreakdown.ground = (gameState.semenBreakdown.ground || 0) + (gag.op.lastDeposit?.shot || 2) * wastePct;
-        addLog('GAG', `Gave up on finish — ${(wastePct * 100).toFixed(0)}% wasted on ground.`, 'text-gh-red');
-      }
-      gag.atk.result = gag.totalDmg;
-      applyAttackDamage(gag.atk, gag.op, gag.totalDmg);
-      gameState.pendingGag = null;
-    };
 
     function applyAttackDamage(atk, op, totalDmg) {
       if (op && op.active) {
