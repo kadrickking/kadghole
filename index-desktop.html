@@ -342,7 +342,7 @@
           </svg>
         </div>
         <div>
-          <h2 class="text-lg font-bold text-gh-heading">King's Collection <span class="text-[10px] text-gh-muted font-normal">v1.2.10</span></h2>
+          <h2 class="text-lg font-bold text-gh-heading">King's Collection <span class="text-[10px] text-gh-muted font-normal">v1.2.12</span></h2>
           <p class="text-xs text-gh-muted">Choose your seat or launch Solo Sandbox mode</p>
         </div>
       </div>
@@ -2395,6 +2395,7 @@ const ICON_ASS_CUM = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAGQAAABkCAYA
           appSession.conn = conn;
 
           conn.on('open', () => {
+            console.log('[PLAYER] Connection opened');
             updateSyncStatus(`PLAYER SYNCED · ROOM ${code}`, 'bg-gh-greenHover');
             showToast(`Connected to GM Room ${code}!`);
             const btn = document.getElementById('reconnect-btn');
@@ -2520,9 +2521,9 @@ ${recent || '[color=gray]No recent events[/color]'}`;
     }
 
     function broadcastState() {
-      const status = appSession.role === 'GM' && appSession.conn && appSession.conn.open;
-      console.log('[SYNC]', status ? 'Broadcasting' : 'FAILED', 'round:', gameState.round);
-      if (status) {
+      console.log('[GM] broadcastState called, conn:', !!appSession.conn, 'open:', appSession.conn?.open);
+      if (appSession.role === 'GM' && appSession.conn && appSession.conn.open) {
+        console.log('[GM] Sending state, round:', gameState.round);
         appSession.conn.send({ type: 'STATE_SYNC', state: gameState });
       }
     }
@@ -3676,12 +3677,11 @@ ${recent || '[color=gray]No recent events[/color]'}`;
         }
 
         case 'BEGIN_SESSION': {
+          console.log('[BEGIN] Resetting session, holesDefeated was:', gameState.holesDefeated);
           gameState.sessionCocks = 0;
-          if (Math.random() < 0.3) {
-            const condom = document.getElementById('rare-condom');
-            if (condom) condom.style.display = '';
-          }
           gameState.holesDefeated = 0;
+          console.log('[BEGIN] holesDefeated now:', gameState.holesDefeated);
+          if (Math.random() < 0.3) {
           gameState.playerStats.currentStamina = getMaxStamina();
           gameState.playerStats.fatigue = 0;
           gameState.debuffs = {};
