@@ -342,7 +342,7 @@
           </svg>
         </div>
         <div>
-          <h2 class="text-lg font-bold text-gh-heading">King's Collection <span class="text-[10px] text-gh-muted font-normal">v1.2.12</span></h2>
+          <h2 class="text-lg font-bold text-gh-heading">King's Collection <span class="text-[10px] text-gh-muted font-normal">v1.2.13</span></h2>
           <p class="text-xs text-gh-muted">Choose your seat or launch Solo Sandbox mode</p>
         </div>
       </div>
@@ -2409,6 +2409,7 @@ const ICON_ASS_CUM = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAGQAAABkCAYA
               const savedStats = wasLocked ? JSON.parse(JSON.stringify(gameState.playerStats)) : null;
               const savedCharacter = wasLocked ? JSON.parse(JSON.stringify(gameState.character)) : null;
               gameState = JSON.parse(JSON.stringify(msg.state));
+              if (gameState.depletedWalls) gameState.depletedWalls = new Set(gameState.depletedWalls);
               if (wasLocked && savedStats) {
                 gameState.playerStats = savedStats;
                 gameState.character = savedCharacter;
@@ -2523,8 +2524,9 @@ ${recent || '[color=gray]No recent events[/color]'}`;
     function broadcastState() {
       console.log('[GM] broadcastState called, conn:', !!appSession.conn, 'open:', appSession.conn?.open);
       if (appSession.role === 'GM' && appSession.conn && appSession.conn.open) {
+        const stateCopy = JSON.parse(JSON.stringify(gameState, (k, v) => v instanceof Set ? [...v] : v));
         console.log('[GM] Sending state, round:', gameState.round);
-        appSession.conn.send({ type: 'STATE_SYNC', state: gameState });
+        appSession.conn.send({ type: 'STATE_SYNC', state: stateCopy });
       }
     }
 
@@ -3682,6 +3684,9 @@ ${recent || '[color=gray]No recent events[/color]'}`;
           gameState.holesDefeated = 0;
           console.log('[BEGIN] holesDefeated now:', gameState.holesDefeated);
           if (Math.random() < 0.3) {
+            const condom = document.getElementById('rare-condom');
+            if (condom) condom.style.display = '';
+          }
           gameState.playerStats.currentStamina = getMaxStamina();
           gameState.playerStats.fatigue = 0;
           gameState.debuffs = {};
