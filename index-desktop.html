@@ -342,7 +342,7 @@
           </svg>
         </div>
         <div>
-          <h2 class="text-lg font-bold text-gh-heading">King's Collection</h2>
+          <h2 class="text-lg font-bold text-gh-heading">King's Collection <span class="text-[10px] text-gh-muted font-normal">v1.0</span></h2>
           <p class="text-xs text-gh-muted">Choose your seat or launch Solo Sandbox mode</p>
         </div>
       </div>
@@ -1987,6 +1987,10 @@ const ICON_ASS_CUM = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAGQAAABkCAYA
 
     window.setPerformanceMode = function(enabled) {
       document.body.classList.toggle('perf-mode', enabled);
+      gameState.perfMode = enabled;
+      if (appSession.role === 'PLAYER' && appSession.conn && appSession.conn.open) {
+        appSession.conn.send({ type: 'ACTION', action: { type: 'SET_PERF', value: enabled } });
+      }
     };
 
     function setRoomTheme(theme) {
@@ -2406,6 +2410,10 @@ const ICON_ASS_CUM = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAGQAAABkCAYA
               if (wasLocked && savedStats) {
                 gameState.playerStats = savedStats;
                 gameState.character = savedCharacter;
+              }
+              if (gameState.pendingGag) showGagPopup();
+              if (gameState.overlayQueue && gameState.overlayQueue.length > 0 && !gameState.overlayProcessing) {
+                processOverlayQueue();
               }
               renderAll();
             }
@@ -3039,33 +3047,64 @@ ${recent || '[color=gray]No recent events[/color]'}`;
       document.body.appendChild(overlay);
     }
 
-    window.gagHoldIt = function() {
-      const overlay = document.getElementById('gag-overlay');
-      if (overlay) overlay.remove();
+    function processGagChoice(choice) {
       const gag = gameState.pendingGag;
       if (!gag) return;
-      const roll = Math.floor(Math.random() * 20) + 1;
-      const focus = gameState.playerStats?.core?.focus || 0;
-      if (roll + focus >= 15) {
-        const bonus = Math.floor(Math.random() * 6) + 1;
-        gag.totalDmg += bonus;
-        addLog('GAG', `Held it! +${bonus} bonus damage.`, 'text-gh-green');
+      if (choice === 'hold') {
+        const roll = Math.floor(Math.random() * 20) + 1;
+        const focus = gameState.playerStats?.core?.focus || 0;
+        if (roll + focus >= 15) {
+          const bonus = Math.floor(Math.random() * 6) + 1;
+          gag.totalDmg += bonus;
+          addLog('GAG', `Held it! +${bonus} bonus damage.`, 'text-gh-green');
+        } else {
+          gag.totalDmg = Math.floor(gag.totalDmg / 2);
+          addLog('GAG', `Failed to hold it. Damage halved.`, 'text-gh-red');
+          if (gag.op.hp - gag.totalDmg <= 0) gameState.gagFailedOnFinish = true;
+        }
       } else {
         gag.totalDmg = Math.floor(gag.totalDmg / 2);
-        addLog('GAG', `Failed to hold it. Damage halved.`, 'text-gh-red');
+        addLog('GAG', `Gave up. Damage halved.`, 'text-gh-orange');
         if (gag.op.hp - gag.totalDmg <= 0) {
-          gameState.gagFailedOnFinish = true;
+          const wastePct = 0.5 + Math.random() * 0.2;
+          if (!gameState.semenBreakdown) gameState.semenBreakdown = {};
+          gameState.semenBreakdown.ground = (gameState.semenBreakdown.ground || 0) + (gag.op.lastDeposit?.shot || 2) * wastePct;
+          addLog('GAG', `Gave up on finish — ${(wastePct * 100).toFixed(0)}% wasted on ground.`, 'text-gh-red');
         }
       }
       gag.atk.result = gag.totalDmg;
       applyAttackDamage(gag.atk, gag.op, gag.totalDmg);
       gameState.pendingGag = null;
+      gameState.waitingForGag = false;
+      const overlay = document.getElementById('gag-overlay');
+      if (overlay) overlay.remove();
+      if (gameState.pendingGags && gameState.pendingGags.length > 0) {
+        gameState.pendingGag = gameState.pendingGags.shift();
+        gameState.waitingForGag = true;
+        showGagPopup();
+      }
+      broadcastState();
+    }
+
+    window.gagHoldIt = function() {
+      const overlay = document.getElementById('gag-overlay');
+      if (overlay) overlay.remove();
+      if (appSession.role === 'PLAYER' && appSession.conn && appSession.conn.open) {
+        appSession.conn.send({ type: 'ACTION', action: { type: 'GAG_CHOICE', choice: 'hold' } });
+        return;
+      }
+      processGagChoice('hold');
     };
 
     window.gagGiveUp = function() {
       const overlay = document.getElementById('gag-overlay');
       if (overlay) overlay.remove();
-      const gag = gameState.pendingGag;
+      if (appSession.role === 'PLAYER' && appSession.conn && appSession.conn.open) {
+        appSession.conn.send({ type: 'ACTION', action: { type: 'GAG_CHOICE', choice: 'giveup' } });
+        return;
+      }
+      processGagChoice('giveup');
+    };
       if (!gag) return;
       gag.totalDmg = Math.floor(gag.totalDmg / 2);
       addLog('GAG', `Gave up. Damage halved.`, 'text-gh-orange');
@@ -3089,6 +3128,7 @@ ${recent || '[color=gray]No recent events[/color]'}`;
           op.depletedThisTurn = true;
           gameState.holesDefeated = (gameState.holesDefeated || 0) + 1;
           gameState.lifetimeCocks = (gameState.lifetimeCocks || 0) + 1;
+          resolveCumshot(atk, op);
           queueOverlay('finish');
           awardHoleXp(atk.type);
         }
@@ -3139,7 +3179,7 @@ ${recent || '[color=gray]No recent events[/color]'}`;
       }
       atk.result = totalDmg;
 
-      // Gag check for oral techniques
+      // Queue gag check for after resolution
       if (atk.type === 'bite' && atk.subId !== 'roar_shockwave') {
         const op = gameState.openings.find(o => o.id === atk.openingId);
         if (op && op.active) {
@@ -3153,9 +3193,8 @@ ${recent || '[color=gray]No recent events[/color]'}`;
           if (hasChoker) gagChance -= 0.1;
           gagChance = Math.max(0, Math.min(1, gagChance));
           if (Math.random() < gagChance) {
-            gameState.pendingGag = { atk, op, totalDmg };
-            showGagPopup();
-            return;
+            if (!gameState.pendingGags) gameState.pendingGags = [];
+            gameState.pendingGags.push({ atk, op, totalDmg });
           }
         }
       }
@@ -3293,10 +3332,10 @@ ${recent || '[color=gray]No recent events[/color]'}`;
           resolveCumshot(atk, op);
           op.color = null;
           const burstRoll = Math.floor(Math.random() * 20) + 1;
-          addLog('GM APPLY', `${label} applied ${rollBreakdown} (1d${atk.die}${modBonus > 0 ? `+${modBonus}` : ''}) on ${op.label} → CLEARED (0 HP)!`, 'text-gh-red');
+          addLog('DAMAGE', `${label} applied ${rollBreakdown} (1d${atk.die}${modBonus > 0 ? `+${modBonus}` : ''}) on ${op.label} → CLEARED (0 HP)!`, 'text-gh-red');
           applyStaminaDamage(burstRoll, `${op.label} depletion burst (1d20)`);
         } else {
-          addLog('GM APPLY', `${label} applied ${rollBreakdown} (1d${atk.die}${modBonus > 0 ? `+${modBonus}` : ''}) on ${op.label} → ${op.hp} HP left.`, 'text-gh-orange');
+          addLog('DAMAGE', `${label} applied ${rollBreakdown} (1d${atk.die}${modBonus > 0 ? `+${modBonus}` : ''}) on ${op.label} → ${op.hp} HP left.`, 'text-gh-orange');
         }
       } else {
         addLog('MISS', `${label} (${rollBreakdown}) struck already-closed ${atk.openingId}.`, 'text-gh-muted');
@@ -3539,6 +3578,13 @@ ${recent || '[color=gray]No recent events[/color]'}`;
             addLog('ACTION', describeTechnique(atk, op), 'text-[#f778ba]');
           });
           gameState.attacks.forEach(atk => resolveSingleAttack(atk));
+          if (gameState.pendingGags && gameState.pendingGags.length > 0) {
+            gameState.pendingGag = gameState.pendingGags.shift();
+            gameState.waitingForGag = true;
+            showGagPopup();
+            broadcastState();
+            return;
+          }
           AudioFX.playTone(660, 0.14, 'triangle');
           break;
         }
@@ -3871,6 +3917,15 @@ ${recent || '[color=gray]No recent events[/color]'}`;
           gameState.gokkun = !!action.value;
           break;
         }
+        case 'SET_PERF': {
+          gameState.perfMode = !!action.value;
+          document.body.classList.toggle('perf-mode', gameState.perfMode);
+          break;
+        }
+        case 'GAG_CHOICE': {
+          processGagChoice(action.choice);
+          break;
+        }
         case 'SET_FORCED_GOKKUN': {
           gameState.forcedGokkun = !!action.value;
           break;
@@ -4112,6 +4167,7 @@ ${recent || '[color=gray]No recent events[/color]'}`;
     function placeStool(openingId) { placeEquip(openingId, 'stool'); }
 
     function handleHoleClick(openingId) {
+      if (gameState.waitingForGag) { showToast('Choose gag option first.'); return; }
       if (gameState.phase !== 'PLAYER_PLAN') return;
       if (gameState.stoolSelected) { placeEquip(openingId, 'stool'); return; }
       if (gameState.bucketSelected) { placeEquip(openingId, 'bucket'); return; }
@@ -4417,6 +4473,7 @@ ${recent || '[color=gray]No recent events[/color]'}`;
       if (!gameState.overlayQueue) gameState.overlayQueue = [];
       gameState.overlayQueue.push({ type, data });
       if (!gameState.overlayProcessing) processOverlayQueue();
+      broadcastState();
     }
 
     function processOverlayQueue() {
@@ -4979,6 +5036,17 @@ ${recent || '[color=gray]No recent events[/color]'}`;
         const el = document.getElementById(id);
         if (el) el.disabled = !!statsLocked;
       });
+      const sessionTime = document.getElementById('session-time-select');
+      if (sessionTime) sessionTime.value = gameState.sessionTime || '';
+      const gokkun = document.getElementById('gokkun-toggle');
+      if (gokkun) gokkun.checked = !!gameState.gokkun;
+      const forcedGokkun = document.getElementById('forced-gokkun-toggle');
+      if (forcedGokkun) forcedGokkun.checked = !!gameState.forcedGokkun;
+      const hypno = document.getElementById('hypno-mode-toggle');
+      if (hypno) hypno.checked = !!gameState.hypnoMode;
+      const perf = document.getElementById('perf-toggle');
+      if (perf) perf.checked = !!gameState.perfMode;
+      document.body.classList.toggle('perf-mode', !!gameState.perfMode);
 
       const vetToggle = document.getElementById('veteran-toggle');
       const vetDetails = document.getElementById('veteran-details');
