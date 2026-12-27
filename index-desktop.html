@@ -342,7 +342,7 @@
           </svg>
         </div>
         <div>
-          <h2 class="text-lg font-bold text-gh-heading">King's Collection <span class="text-[10px] text-gh-muted font-normal">v1.1</span></h2>
+          <h2 class="text-lg font-bold text-gh-heading">King's Collection <span class="text-[10px] text-gh-muted font-normal">v1.2.02</span></h2>
           <p class="text-xs text-gh-muted">Choose your seat or launch Solo Sandbox mode</p>
         </div>
       </div>
@@ -2413,9 +2413,16 @@ const ICON_ASS_CUM = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAGQAAABkCAYA
               }
               if (gameState.phase === 'PLAYER_PLAN') {
                 const overlay = document.getElementById('finish-overlay');
-                if (overlay) overlay.style.setProperty('display', 'none', 'important');
+                if (overlay) {
+                  overlay.style.setProperty('display', 'none', 'important');
+                  overlay.style.setProperty('opacity', '0', 'important');
+                  overlay.style.setProperty('visibility', 'hidden', 'important');
+                }
                 const loadout = document.getElementById('player-control-card');
                 if (loadout) loadout.style.opacity = '1';
+                gameState.overlayQueue = [];
+                gameState.overlayProcessing = false;
+                gameState.attacks = [];
               }
               if (gameState.pendingGag) showGagPopup();
               if (gameState.overlayQueue && gameState.overlayQueue.length > 0 && !gameState.overlayProcessing) {
