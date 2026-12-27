@@ -342,7 +342,7 @@
           </svg>
         </div>
         <div>
-          <h2 class="text-lg font-bold text-gh-heading">King's Collection <span class="text-[10px] text-gh-muted font-normal">v1.2.13</span></h2>
+          <h2 class="text-lg font-bold text-gh-heading">King's Collection <span class="text-[10px] text-gh-muted font-normal">v1.2.20</span></h2>
           <p class="text-xs text-gh-muted">Choose your seat or launch Solo Sandbox mode</p>
         </div>
       </div>
@@ -837,7 +837,7 @@
                 <div class="flex items-center justify-between text-xs whitespace-nowrap">
                   <span class="font-bold text-gh-heading">STAMINA</span>
                   <span id="stamina-readout" class="font-bold text-gh-greenHover">50 / 50</span>
-                  <span id="fatigue-label" class="text-gh-red font-normal text-[10px]">Fatigue: 0</span>
+                  <span id="fatigue-label" class="text-gh-red font-normal text-[10px]">Orgasm: 0</span>
                 </div>
                 <div class="w-full h-2 bg-gh-subtle rounded-full overflow-hidden mt-1">
                   <div id="stamina-bar-fill" class="h-full bg-gh-greenHover" style="width:100%"></div>
@@ -1573,16 +1573,15 @@ const ICON_ASS_CUM = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAGQAAABkCAYA
       { id: 'mouth_spray', name: 'Mouth spray', price: 70, icon: '💨', slot: 'accessory', desc: 'Next oral +2 dmg, ignore first recoil' },
       { id: 'stamina_tonic', name: 'Stamina tonic', price: 90, icon: '🧪', slot: 'oil', desc: 'Restore 10 stamina' },
       { id: 'choker', name: 'Choker', price: 100, icon: '📿', slot: 'accessory', desc: '+1 to next FOCUS crit roll' },
-      { id: 'long_gloves', name: 'Long gloves', price: 65, icon: '🧤', slot: 'accessory', desc: 'Handjobs +1 dmg, no secret finish' },
+      { id: 'long_gloves', name: 'Silk gloves', price: 65, icon: '🧤', slot: 'accessory', desc: 'Handjobs +1 dmg, no secret finish' },
       { id: 'hypno_blocker', name: 'Hypno blocker', price: 75, icon: '🧿', slot: 'accessory', desc: 'Negate next Hypno level increase' },
       { id: 'cleanup_towel', name: 'Cleanup towel', price: 55, icon: '🧻', slot: 'accessory', desc: 'Remove one status debuff' },
       { id: 'tip_jar', name: 'Tip jar', price: 60, icon: '💰', slot: 'accessory', desc: 'Double tips from next finish' },
       { id: 'gape_gone', name: 'Gape-B-Gone', price: 70, charges: 5, icon: '💊', slot: 'oil', desc: 'Remove Gaped debuff and reset counter' },
       { id: 'bullet_vibe', name: 'Bullet vibe', price: 85, icon: '🔘', slot: 'toy', handsFree: true, desc: '1 movement: 1d6, 4+ = +1 dmg, take 2 stam' },
       { id: 'remote_plug', name: 'Remote plug', price: 95, icon: '📡', slot: 'toy', handsFree: true, desc: 'On finish: 1d4, 4 = −1 stam, 1 = +1 FOCUS' },
-      { id: 'suction_dildo', name: 'Suction dildo', price: 70, icon: '🍆', slot: 'toy', handsFree: false, desc: 'Self-use toy' },
+      { id: 'suction_dildo', name: 'Suction dildo', price: 70, icon: '🍆', slot: 'toy', handsFree: false, desc: 'Self-use toy. Can be equipped to stool.' },
       { id: 'nipple_clamps', name: 'Nipple clamps', price: 75, icon: '🔗', slot: 'toy', handsFree: true, desc: 'Oral/titjob +1 dmg, penetration +1 stam dmg' },
-      { id: 'heavy_wand', name: 'Heavy wand', price: 110, icon: '🪄', slot: 'toy', handsFree: false, desc: '2 movements: 1d8 heal, gain Aroused' },
       { id: 'anal_beads', name: 'Anal beads', price: 80, icon: '📿', slot: 'toy', handsFree: true, desc: 'Anal +1 dmg, chance to reduce gape buildup' }
     ];
 
@@ -2258,13 +2257,13 @@ const ICON_ASS_CUM = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAGQAAABkCAYA
       if (gameState.playerStats.currentStamina <= 0) {
         gameState.playerStats.fatigue = (gameState.playerStats.fatigue || 0) + 1;
         const newMax = getMaxStamina();
-        gameState.playerStats.currentStamina = Math.max(0, newMax - overflow);
-        addLog('FATIGUE', `Stamina depleted! Fatigue increased to ${gameState.playerStats.fatigue}. Max permanently lowered by half+5 (now ${newMax}).`, 'text-gh-red');
+        gameState.playerStats.currentStamina = newMax;
+        addLog('ORGASM', `Stamina depleted! Orgasm ${gameState.playerStats.fatigue}. Max lowered (now ${newMax}). Stamina restored.`, 'text-gh-red');
         addLog('STAMINA', `Oh, YES! I'm cumming! NNNG!`, 'text-[#f778ba]');
         const clip = ORGASM_CLIPS[Math.floor(Math.random() * ORGASM_CLIPS.length)];
         playAudio(clip);
-        showShameOverlay();
-        if (newMax <= 0) showLoseScreen();
+        queueOverlay('orgasm');
+        if (newMax <= 0) queueOverlay('lose');
       }
       const name = gameState.character?.name || 'Player';
       if (!gameState.debuffs) gameState.debuffs = { aroused: 0, horny: 0, addicted: false, cumDrunk: false, arousedTurns: 0 };
@@ -3031,7 +3030,7 @@ ${recent || '[color=gray]No recent events[/color]'}`;
         }
         sb.face = (sb.face || 0) + shot * (1 - titsPct - groundPct);
       }
-      op.lastDeposit = { color: op.color?.name || 'unknown', emoji: op.color?.emoji || '', shot, kept, wasted, kind, hole: op.label, location: kind === 'swallow' ? 'mouth' : (atk.type === 'tail' ? 'ass' : 'pussy') };
+      op.lastDeposit = { color: op.color?.label || 'unknown', emoji: op.color?.emoji || '', shot, kept, wasted, kind, hole: op.label, location: kind === 'swallow' ? 'mouth' : (atk.type === 'tail' ? 'ass' : 'pussy') };
     }
 
     function awardHoleXp(specialty) {
@@ -3401,6 +3400,23 @@ ${recent || '[color=gray]No recent events[/color]'}`;
           break;
         }
 
+        case 'PLACE_EQUIP': {
+          if (gameState.attacks.length >= getMaxMovements()) { showToast('No movements left.'); break; }
+          const op = gameState.openings.find(o => o.id === action.openingId);
+          if (!op || !op.active) { showToast('Hole must be open.'); break; }
+          if (!gameState.holeEquips) gameState.holeEquips = {};
+          if (!gameState.holeEquips[action.openingId]) gameState.holeEquips[action.openingId] = [];
+          if (gameState.holeEquips[action.openingId].length >= 3) { showToast('All slots full.'); break; }
+          const eqType = action.equipType;
+          if (eqType === 'stool' && gameState.stoolPlaced) { showToast('Stool already placed.'); break; }
+          if (eqType === 'bucket' && gameState.bucketPlaced) { showToast('Bucket already placed.'); break; }
+          gameState.holeEquips[action.openingId].push(eqType);
+          if (eqType === 'stool') gameState.stoolPlaced = action.openingId;
+          else if (eqType === 'bucket') gameState.bucketPlaced = action.openingId;
+          gameState.attacks.push({ id: eqType + '-' + Date.now(), openingId: action.openingId, type: 'equip', subLabel: eqType, result: 'equipped' });
+          addLog('EQUIP', `${gameState.character?.name || 'Player'} placed the ${eqType} at ${op.label}.`, 'text-gh-purple');
+          break;
+        }
         case 'ASSIGN_ATTACK': {
           if (gameState.phase !== 'PLAYER_PLAN') return;
           const mugAssigned = gameState.attacks.some(a => a.subId === 'fill_mug');
@@ -4136,32 +4152,8 @@ ${recent || '[color=gray]No recent events[/color]'}`;
     };
 
     window.placeEquip = function(openingId, type) {
-      if (gameState.attacks.length >= getMaxMovements()) { showToast('No movements left.'); return; }
-      const op = gameState.openings.find(o => o.id === openingId);
-      if (!op || !op.active) { showToast('Hole must be open.'); return; }
-      if (!gameState.holeEquips) gameState.holeEquips = {};
-      if (!gameState.holeEquips[openingId]) gameState.holeEquips[openingId] = [];
-      if (gameState.holeEquips[openingId].length >= 3) { showToast('All slots full.'); return; }
-      if (type === 'suction_dildo' && !gameState.holeEquips[openingId].includes('stool')) {
-        showToast('Need stool first to equip suction dildo.'); return;
-      }
-      gameState.holeEquips[openingId].push(type);
-      if (type === 'stool') {
-        gameState.stoolPlaced = openingId;
-        gameState.stoolSelected = false;
-        const stool = document.getElementById('stool-group');
-        if (stool) stool.style.display = 'none';
-      } else if (type === 'bucket') {
-        gameState.bucketPlaced = openingId;
-        gameState.bucketSelected = false;
-        const bucket = document.getElementById('bucket-group');
-        if (bucket) bucket.style.display = 'none';
-      }
-      const ring = document.getElementById(type + '-select-ring');
-      if (ring) ring.setAttribute('opacity', '0');
-      gameState.attacks.push({ id: type + '-' + Date.now(), openingId, type: 'equip', subLabel: type, result: 'equipped' });
-      renderAll();
-      showToast(type + ' equipped to ' + op.label + ' (1 movement)');
+      if (gameState.phase !== 'PLAYER_PLAN') return;
+      dispatchAction({ type: 'PLACE_EQUIP', openingId, equipType: type });
     };
 
     function placeStool(openingId) { placeEquip(openingId, 'stool'); }
@@ -4488,8 +4480,10 @@ ${recent || '[color=gray]No recent events[/color]'}`;
       if (loadout) loadout.style.opacity = '0';
       if (item.type === 'finish') showFinishOverlay();
       else if (item.type === 'status') showStatusPopup(item.data.status, item.data.message);
+      else if (item.type === 'orgasm') showShameOverlay();
+      else if (item.type === 'lose') showLoseScreen();
       else if (item.type === 'summary') showTurnSummary();
-      const delay = item.type === 'summary' ? 0 : (item.type === 'status' ? 8000 : 4000);
+      const delay = item.type === 'summary' || item.type === 'lose' ? 0 : (item.type === 'orgasm' ? 8000 : (item.type === 'status' ? 8000 : 4000));
       if (delay > 0) {
         setTimeout(() => { closeFinishOverlay(); setTimeout(processOverlayQueue, 300); }, delay);
       }
@@ -4538,7 +4532,7 @@ ${recent || '[color=gray]No recent events[/color]'}`;
       const attacks = gameState.attacks || [];
       const lastAtk = attacks[attacks.length - 1];
       const op = lastAtk ? gameState.openings.find(o => o.id === lastAtk.openingId) : null;
-      const color = op?.color?.name || 'red';
+      const color = op?.color?.label || 'unknown';
       const holeNum = op ? op.label.replace('Hole ', '') : '1';
       const newStatus = gameState.newStatusThisTurn;
       const isCumDrunk = gameState.debuffs?.cumDrunk;
@@ -5099,7 +5093,7 @@ ${recent || '[color=gray]No recent events[/color]'}`;
         stamFill.style.width = `${Math.round(stamPct * 100)}%`;
         stamFill.className = 'h-full ' + (stamPct <= 0.1 ? 'bg-gh-red' : stamPct <= 0.5 ? 'bg-[#d29922]' : 'bg-gh-greenHover');
       }
-      if (fatLabel) fatLabel.textContent = `Fatigue: ${gameState.playerStats.fatigue || 0}`;
+      if (fatLabel) fatLabel.textContent = `Orgasm: ${gameState.playerStats.fatigue || 0}`;
       const holesVal = document.getElementById('holes-defeated-value');
       if (holesVal) holesVal.textContent = gameState.holesDefeated || 0;
       const specs = gameState.playerStats.specialties;
@@ -5490,9 +5484,9 @@ ${recent || '[color=gray]No recent events[/color]'}`;
         } else if (tag === 'CUM') {
           let blur = '';
           const d = gameState.debuffs || {};
-          if (d.cumDrunk) blur = 'filter:blur(3px);';
-          else if (d.horny) blur = 'filter:blur(1.5px);animation:cumBlur 5s ease-in-out infinite;';
-          else if (d.aroused) blur = 'filter:blur(0.5px);animation:cumBlur 2s ease-in-out infinite;';
+          if (d.cumDrunk) blur = 'filter:blur(1px);';
+          else if (d.horny) blur = 'filter:blur(0.5px);';
+          else if (d.aroused) blur = 'filter:blur(0.2px);';
           wrap = `style="margin-left:12px;background:#f0f6fc;color:#0d1117;padding:4px 8px;border-radius:4px;display:inline-block;${blur}"`;
           prefix = `<span style="color:#8b949e">💦 [CUM]</span>`;
         } else if (tag === 'MUG') {
@@ -5527,6 +5521,10 @@ ${recent || '[color=gray]No recent events[/color]'}`;
     }
 
     function renderAll() {
+      const stoolEl = document.getElementById('stool-group');
+      const bucketEl = document.getElementById('bucket-group');
+      if (stoolEl) stoolEl.style.display = gameState.stoolPlaced ? 'none' : '';
+      if (bucketEl) bucketEl.style.display = gameState.bucketPlaced ? 'none' : '';
       renderChamber();
       renderUI();
       renderEquippedItems();
