@@ -834,9 +834,10 @@
             <div class="flex-1 space-y-2 text-xs font-mono min-w-0">
               <div class="stat-tip bg-gh-card border border-gh-border rounded p-2">
                 <div class="tip">When it hits 0 you take Fatigue, which permanently lowers your max by half+5. At 0 max you lose.</div>
-                <div class="flex items-center justify-between text-xs">
-                  <span class="font-bold text-gh-heading">STAMINA <span id="fatigue-label" class="text-gh-red font-normal">Fatigue: 0</span></span>
+                <div class="flex items-center justify-between text-xs whitespace-nowrap">
+                  <span class="font-bold text-gh-heading">STAMINA</span>
                   <span id="stamina-readout" class="font-bold text-gh-greenHover">50 / 50</span>
+                  <span id="fatigue-label" class="text-gh-red font-normal text-[10px]">Fatigue: 0</span>
                 </div>
                 <div class="w-full h-2 bg-gh-subtle rounded-full overflow-hidden mt-1">
                   <div id="stamina-bar-fill" class="h-full bg-gh-greenHover" style="width:100%"></div>
@@ -867,8 +868,10 @@
                 </div>
                 <div class="flex items-center gap-2">
                   <span class="text-gh-muted shrink-0 w-28">Weight:</span>
-                  <input id="char-weight" type="number" min="0" max="999" oninput="if(this.value>999)this.value=999" onchange="dispatchAction({ type: 'SET_DETAIL', key: 'weight', value: this.value })" class="w-16 px-2 py-1 rounded bg-gh-card border border-gh-border text-gh-heading" style="appearance:textfield;-moz-appearance:textfield;" />
-                  <span class="text-gh-muted text-xs select-none">lbs</span>
+                  <div class="flex-1 min-w-0 flex items-center">
+                    <input id="char-weight" type="number" min="0" max="999" oninput="if(this.value>999)this.value=999" onchange="dispatchAction({ type: 'SET_DETAIL', key: 'weight', value: this.value })" class="flex-1 min-w-0 px-2 py-1 rounded-l bg-gh-card border border-gh-border border-r-0 text-gh-heading" style="appearance:textfield;-moz-appearance:textfield;" />
+                    <span class="text-gh-muted text-xs select-none px-2 py-1 bg-gh-card border border-gh-border border-l-0 rounded-r">lbs</span>
+                  </div>
                 </div>
                 <div class="flex items-center gap-2">
                   <span class="text-gh-muted shrink-0 w-28">Eye Color:</span>
@@ -2396,7 +2399,14 @@ const ICON_ASS_CUM = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAGQAAABkCAYA
 
           conn.on('data', msg => {
             if (msg && msg.type === 'STATE_SYNC') {
+              const wasLocked = gameState.playerStats?.locked;
+              const savedStats = wasLocked ? JSON.parse(JSON.stringify(gameState.playerStats)) : null;
+              const savedCharacter = wasLocked ? JSON.parse(JSON.stringify(gameState.character)) : null;
               gameState = msg.state;
+              if (wasLocked && savedStats) {
+                gameState.playerStats = savedStats;
+                gameState.character = savedCharacter;
+              }
               renderAll();
             }
           });
@@ -3739,6 +3749,7 @@ ${recent || '[color=gray]No recent events[/color]'}`;
           }
           addLog('ROUND', `Round ${gameState.round} started. Player may assign and roll up to 3 attacks.`, 'text-gh-greenHover');
           AudioFX.playTone(620, 0.12);
+          renderAll();
           break;
         }
 
@@ -5045,7 +5056,7 @@ ${recent || '[color=gray]No recent events[/color]'}`;
           return `
           <div class="stat-tip bg-gh-bg border border-gh-border rounded p-2.5 flex flex-col items-center gap-1.5 w-full">
             <div class="tip">+1 damage to selected technique.</div>
-            <span class="text-gh-muted text-[10px] text-center leading-tight">${item.label}</span>
+            <span class="text-gh-muted text-[9px] text-center leading-tight">${item.label}</span>
             <div class="flex items-center justify-center gap-2 w-full">
               ${!statsLocked ? `<button onclick="dispatchAction({ type: 'ADJUST_STAT', pool: 'spec', key: '${item.key}', delta: -1 })" class="w-6 h-6 rounded hover:bg-gh-border text-gh-heading ${minusClass}">-</button>` : ''}
               <span class="font-bold text-gh-heading min-w-[2ch] text-center">+${specs[item.key]}</span>
