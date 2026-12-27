@@ -3539,7 +3539,6 @@ ${recent || '[color=gray]No recent events[/color]'}`;
             addLog('ACTION', describeTechnique(atk, op), 'text-[#f778ba]');
           });
           gameState.attacks.forEach(atk => resolveSingleAttack(atk));
-          gameState.phase = 'GM_RESOLVE';
           AudioFX.playTone(660, 0.14, 'triangle');
           break;
         }
@@ -5274,7 +5273,7 @@ ${recent || '[color=gray]No recent events[/color]'}`;
         }
         if (nextTurnBtn) {
           nextTurnBtn.disabled = false;
-          nextTurnBtn.classList.toggle('opacity-40', gameState.phase !== 'GM_RESOLVE');
+          nextTurnBtn.classList.toggle('opacity-40', false);
         }
         queueList.innerHTML = gameState.attacks.length === 0
           ? `<div class="text-gh-muted bg-gh-bg border border-gh-border rounded p-2.5 text-center">Waiting for Player to assign movements and Lock In.</div>`
