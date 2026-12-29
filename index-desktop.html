@@ -458,21 +458,27 @@
 
         <!-- Responsive SVG Chamber Map + Rules Overlay -->
         <div class="relative p-3 sm:p-4 bg-gh-bg flex items-center justify-center" id="chamber-container">
-          <div id="finish-overlay" style="position:absolute;top:0;left:0;right:0;bottom:0;z-index:50;display:none;align-items:center;justify-content:center;background:rgba(0,0,0,0.85);">
-            <div style="background:#1a1a1a;border:2px solid #fbbf24;border-radius:12px;padding:16px;max-width:400px;width:90%;color:white;text-align:center;">
-              <div id="finish-shame" style="display:none;margin-bottom:8px;color:#f87171;font-weight:bold;font-size:14px;"></div>
-              <img id="finish-portrait" alt="" style="width:80px;height:120px;object-fit:contain;border:1px solid #4b5563;border-radius:4px;margin:0 auto 8px;" />
-              <div style="display:flex;justify-content:center;gap:8px;margin-bottom:8px;">
-                <img id="finish-cum-left" src="cumleft.png" alt="" style="width:60px;height:60px;display:none;" />
-                <img id="finish-cum-right" src="cumright.png" alt="" style="width:60px;height:60px;display:none;" />
+          <div id="finish-overlay" style="position:absolute;top:0;left:0;right:0;bottom:0;z-index:50;display:none;align-items:center;justify-content:center;background:rgba(0,0,0,0.92);font-family:system-ui,sans-serif;">
+            <div id="finish-inner" style="background:#0a0a0a;border:2px solid #d4af37;border-radius:12px;padding:16px 20px;max-width:420px;width:90%;max-height:85%;overflow-y:auto;color:white;text-align:center;position:relative;box-shadow:0 0 40px rgba(212,175,55,0.3);">
+              <div id="finish-title" style="font-size:22px;font-weight:800;color:#fbbf24;text-shadow:0 0 12px #fbbf24;margin-bottom:10px;letter-spacing:1px;"></div>
+              <div style="position:relative;display:inline-block;margin:0 auto 10px;">
+                <img id="finish-cum-left" src="assets/cum_left.png" alt="" style="position:absolute;left:-90px;top:0;width:90px;height:90px;display:none;filter:drop-shadow(0 0 6px rgba(255,255,255,0.4));" />
+                <div id="finish-frame" style="border:3px solid #d4af37;border-radius:8px;padding:3px;background:#111;box-shadow:inset 0 0 10px rgba(212,175,55,0.2);">
+                  <img id="finish-portrait" alt="" style="width:110px;height:140px;object-fit:cover;border-radius:4px;background:#1a1a1a;display:block;" />
+                </div>
+                <img id="finish-cum-right" src="assets/cum_right.png" alt="" style="position:absolute;right:-90px;top:0;width:90px;height:90px;display:none;filter:drop-shadow(0 0 6px rgba(255,255,255,0.4));" />
+                <img id="finish-hearts" src="" alt="" style="position:absolute;inset:-40px;width:calc(100% + 80px);height:calc(100% + 80px);object-fit:contain;pointer-events:none;display:none;" />
+                <img id="finish-smoke" src="assets/smoke.png" alt="" style="position:absolute;inset:-50px;width:calc(100% + 100px);height:calc(100% + 100px);object-fit:contain;pointer-events:none;display:none;" />
               </div>
-              <div id="finish-holes" style="font-size:13px;font-family:monospace;color:#fde047;margin-bottom:8px;"></div>
-              <div id="finish-columns" style="display:grid;grid-template-columns:1fr 1fr;gap:8px;font-size:11px;font-family:monospace;">
-                <div id="finish-enemy" style="text-align:left;background:#374151;padding:6px;border-radius:4px;"></div>
-                <div id="finish-player" style="text-align:left;background:#374151;padding:6px;border-radius:4px;"></div>
+              <div id="finish-shame" style="display:none;margin:6px 0;color:#f87171;font-weight:bold;font-size:13px;"></div>
+              <div id="finish-holes" style="font-size:13px;color:#fde047;margin:8px 0;"></div>
+              <div style="font-size:12px;color:#d4af37;letter-spacing:2px;margin:6px 0;font-weight:600;">SEMEN</div>
+              <div id="finish-sides" style="display:flex;gap:12px;justify-content:space-between;margin:8px 0;font-size:12px;">
+                <div id="finish-enemy" style="flex:1;color:#e5e5e5;line-height:1.3;text-align:left;"></div>
+                <div id="finish-player" style="flex:1;color:#e5e5e5;line-height:1.3;text-align:left;"></div>
               </div>
-              <div id="finish-count" style="margin-top:8px;color:#fde047;font-family:monospace;font-size:12px;">0</div>
-              <div style="margin-top:8px;font-size:10px;color:#9ca3af;">Closes when GM ends turn or after 8 seconds</div>
+              <button id="finish-continue" onclick="closeFinishOverlay(); setTimeout(processOverlayQueue, 700);" style="margin-top:10px;padding:8px 36px;background:linear-gradient(180deg,#fbbf24,#d4af37);color:#000;border:none;border-radius:8px;font-weight:800;font-size:15px;cursor:pointer;box-shadow:0 0 12px #fbbf24;letter-spacing:1px;">Continue</button>
+              <div id="finish-count" style="margin-top:6px;color:#fde047;font-size:10px;"></div>
             </div>
           </div>
           <svg viewBox="0 0 640 370" class="w-full h-auto max-h-[380px] select-none">
@@ -3758,6 +3764,7 @@ ${recent || '[color=gray]No recent events[/color]'}`;
           gameState.depletedWalls = new Set();
           gameState.overlayQueue = [];
           gameState.overlayProcessing = false;
+          queueOverlay('summary');
           clearTimeout(gameState._closeTimer);
           // Ensure loadout is available for the next player turn
           const loadout = document.getElementById('player-control-card');
@@ -4599,36 +4606,42 @@ ${recent || '[color=gray]No recent events[/color]'}`;
       overlay.style.zIndex = '60';
       const portrait = document.getElementById('finish-portrait');
       if (portrait) {
-        portrait.src = gameState.character?.portrait || 'data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" width="100" height="150"><rect fill="%2330363d" width="100" height="150"/><text x="50" y="75" text-anchor="middle" fill="%238b949e" font-size="40">?</text></svg>';
+        portrait.src = gameState.character?.portrait || 'data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" width="140" height="180"><rect fill="%231a1a1a" width="140" height="180"/><text x="70" y="95" text-anchor="middle" fill="%236b7280" font-size="48">?</text></svg>';
       }
       const cumLeft = document.getElementById('finish-cum-left');
       const cumRight = document.getElementById('finish-cum-right');
-      const defeatedWalls = gameState.openings.filter(o => o.depletedThisTurn);
-      if (cumLeft) cumLeft.style.display = defeatedWalls.some(o => o.side === 'left') ? '' : 'none';
-      if (cumRight) cumRight.style.display = defeatedWalls.some(o => o.side === 'right') ? '' : 'none';
-      const count = document.getElementById('finish-count');
-      if (count) count.textContent = `Lifetime: ${gameState.lifetimeCocks || 0}`;
       const defeated = gameState.openings.filter(o => o.depletedThisTurn);
-      const holesEl = document.getElementById('finish-holes');
-      if (holesEl) {
-        const holeText = defeated.map(o => `${o.color?.emoji || '🔴'} ${o.label} finished`).join('<br>');
-        holesEl.innerHTML = holeText || '<div class="text-yellow-300">Hole finished!</div>';
+      if (cumLeft) cumLeft.style.display = defeated.some(o => o.side === 'left') ? '' : 'none';
+      if (cumRight) cumRight.style.display = defeated.some(o => o.side === 'right') ? '' : 'none';
+      const titleEl = document.getElementById('finish-title');
+      if (titleEl) {
+        if (defeated.length === 1) {
+          titleEl.textContent = `${defeated[0].color?.emoji || ''} ${defeated[0].label} finished`;
+        } else if (defeated.length > 1) {
+          titleEl.textContent = `${defeated.length} Cocks Finished`;
+        } else {
+          titleEl.textContent = 'Hole finished';
+        }
       }
+      const holesEl = document.getElementById('finish-holes');
+      if (holesEl) holesEl.innerHTML = '';
       const enemyEl = document.getElementById('finish-enemy');
       if (enemyEl) {
         const lines = defeated.map(o => {
           const d = o.lastDeposit;
-          if (!d) return `<div>${o.label}: cum deposited</div>`;
+          if (!d) return `<div>+ ${o.color?.emoji || ''} ${o.color?.label || 'Cock'} from ${o.label} deposited</div>`;
           return `<div>+ The ${d.emoji || ''} ${d.color || 'cock'} from ${d.hole || o.label} deposited ${d.kept?.toFixed(1) || '?'} fl oz</div>`;
         }).join('');
-        enemyEl.innerHTML = `<div class="font-bold text-yellow-400 mb-1">SEMEN</div>${lines || '<div>Cum deposited</div>'}`;
+        enemyEl.innerHTML = lines || '<div>Cum deposited</div>';
       }
       const playerEl = document.getElementById('finish-player');
       if (playerEl) {
         const stam = gameState.playerStats?.currentStamina ?? 50;
         const max = getMaxStamina();
-        playerEl.innerHTML = `<div class="font-bold text-yellow-400 mb-1">PLAYER</div>Stamina: ${stam}/${max}`;
+        playerEl.innerHTML = `<div style="color:#fbbf24;font-weight:bold;margin-bottom:2px;">PLAYER</div>Stamina: ${stam}/${max}`;
       }
+      const count = document.getElementById('finish-count');
+      if (count) count.textContent = `Lifetime: ${gameState.lifetimeCocks || 0}`;
     }
     function showStatusPopup(status, message) {
       const overlay = document.getElementById('finish-overlay');
@@ -4637,24 +4650,48 @@ ${recent || '[color=gray]No recent events[/color]'}`;
       overlay.style.setProperty('opacity', '1', 'important');
       overlay.style.setProperty('visibility', 'visible', 'important');
       overlay.style.zIndex = '60';
+      const title = document.getElementById('finish-title');
+      if (title) title.textContent = status.toUpperCase();
       const portrait = document.getElementById('finish-portrait');
       if (portrait) {
         portrait.src = gameState.character?.portrait || 'data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" width="100" height="150"><rect fill="%2330363d" width="100" height="150"/><text x="50" y="75" text-anchor="middle" fill="%238b949e" font-size="40">?</text></svg>';
       }
+      const effect = document.getElementById('finish-effect');
+      const hearts = document.getElementById('finish-hearts');
+      const smoke = document.getElementById('finish-smoke');
+      if (effect) {
+        effect.innerHTML = '';
+        effect.style.boxShadow = '';
+      }
+      if (hearts) hearts.style.display = 'none';
+      if (smoke) smoke.style.display = 'none';
+      if (status === 'aroused') {
+        if (hearts) { hearts.src = 'assets/hearts_aroused.png'; hearts.style.display = 'block'; }
+      } else if (status === 'horny') {
+        if (hearts) { hearts.src = 'assets/hearts_horny.png'; hearts.style.display = 'block'; }
+      } else if (status === 'addicted') {
+        if (smoke) smoke.style.display = 'block';
+      } else if (status === 'cum-drunk') {
+        if (effect) effect.style.boxShadow = '0 0 60px rgba(255,50,150,0.7)';
+      } else if (status === 'gaped') {
+        if (effect) effect.style.boxShadow = '0 0 40px rgba(200,50,50,0.4)';
+      }
       const holesEl = document.getElementById('finish-holes');
-      if (holesEl) holesEl.innerHTML = `<div class="text-pink-400 font-bold text-lg">${status.toUpperCase()}</div>`;
+      if (holesEl) holesEl.innerHTML = '';
       const enemyEl = document.getElementById('finish-enemy');
-      if (enemyEl) enemyEl.innerHTML = `<div class="text-center italic">${message}</div>`;
+      if (enemyEl) enemyEl.innerHTML = `<div class="text-center italic text-lg">${message}</div>`;
       const playerEl = document.getElementById('finish-player');
       if (playerEl) playerEl.innerHTML = '';
       const count = document.getElementById('finish-count');
       if (count) count.textContent = '';
+      const semenLabel = overlay.querySelector('div[style*="SEMEN"]');
+      if (semenLabel) semenLabel.style.display = 'none';
       const btn = document.createElement('button');
-      btn.textContent = 'Close';
+      btn.textContent = 'Continue';
       btn.className = 'status-close-btn';
-      btn.style.cssText = 'position:absolute;bottom:16px;left:50%;transform:translateX(-50%);padding:8px 24px;background:#fbbf24;color:#000;border:none;border-radius:6px;font-weight:bold;cursor:pointer;';
-      btn.onclick = () => { closeFinishOverlay(); btn.remove(); };
-      overlay.appendChild(btn);
+      btn.style.cssText = 'margin-top:18px;padding:12px 48px;background:linear-gradient(180deg,#fbbf24,#d4af37);color:#000;border:none;border-radius:8px;font-weight:800;font-size:17px;cursor:pointer;box-shadow:0 0 16px #fbbf24;';
+      btn.onclick = () => { closeFinishOverlay(); btn.remove(); if (semenLabel) semenLabel.style.display = ''; };
+      overlay.querySelector('#finish-inner')?.appendChild(btn);
     }
 
     function closeFinishOverlay() {
