@@ -3061,11 +3061,18 @@ ${recent || '[color=gray]No recent events[/color]'}`;
     function showGagPopup() {
       const overlay = document.createElement('div');
       overlay.id = 'gag-overlay';
-      overlay.style.cssText = 'position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);background:#1a1a1a;border:2px solid #f87171;border-radius:12px;padding:20px;z-index:100;text-align:center;max-width:280px;';
-      overlay.innerHTML = `<div style="font-size:18px;color:#f87171;font-weight:bold;margin-bottom:8px;">GLRK! GLRK!</div>
-        <div style="font-size:12px;color:#c9d1d9;margin-bottom:12px;">You're choking!</div>
-        <button onclick="gagHoldIt()" style="display:block;width:100%;margin-bottom:6px;padding:8px;background:#3fb950;color:#000;border:none;border-radius:4px;cursor:pointer;font-weight:bold;">Hold it</button>
-        <button onclick="gagGiveUp()" style="display:block;width:100%;padding:8px;background:#f85149;color:#fff;border:none;border-radius:4px;cursor:pointer;">Give up</button>`;
+      overlay.style.cssText = 'position:fixed;top:0;left:0;right:0;bottom:0;z-index:100;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,0.92);';
+      overlay.innerHTML = `
+        <div style="background:#0a0a0a;border:2px solid #d4af37;border-radius:12px;padding:32px 40px;max-width:420px;width:90%;text-align:center;box-shadow:0 0 40px rgba(212,175,55,0.3);">
+          <div style="font-size:32px;font-weight:800;color:#fbbf24;text-shadow:0 0 16px #fbbf24;margin-bottom:16px;">CHOKE</div>
+          <div style="border:3px solid #d4af37;border-radius:8px;padding:4px;display:inline-block;margin-bottom:20px;background:#111;">
+            <div style="width:140px;height:170px;background:#1a1a1a;border-radius:4px;display:flex;align-items:center;justify-content:center;font-size:48px;color:#8b949e;">?</div>
+          </div>
+          <div style="font-size:28px;font-weight:bold;color:#fff;margin-bottom:8px;letter-spacing:2px;">GLRK! GLRK!</div>
+          <div style="font-size:13px;color:#c9d1d9;margin-bottom:24px;">You're choking!</div>
+          <button onclick="gagHoldIt()" style="display:block;width:100%;margin-bottom:10px;padding:12px;background:linear-gradient(180deg,#fbbf24,#d4af37);color:#000;border:none;border-radius:8px;cursor:pointer;font-weight:800;font-size:16px;box-shadow:0 0 12px #fbbf24;">Hold it</button>
+          <button onclick="gagGiveUp()" style="display:block;width:100%;padding:12px;background:#1a1a1a;color:#fff;border:1px solid #f85149;border-radius:8px;cursor:pointer;font-weight:bold;font-size:15px;">Give up</button>
+        </div>`;
       document.body.appendChild(overlay);
     }
 
